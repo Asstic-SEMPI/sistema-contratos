@@ -16,10 +16,11 @@ import {
   X,
   UserCog,
   Palette,
+  Upload,
 } from 'lucide-react';
 import { CodeBadge } from '@/components/ui-ledger/CodeBadge';
 import { signOutAction } from '@/actions/auth.actions';
-import type { Database } from '@/lib/types/database.types';
+import type { Database, UserRole } from '@/lib/types/database.types';
 
 type PerfilUsuario = Database['public']['Tables']['perfis_usuarios']['Row'];
 
@@ -29,7 +30,16 @@ interface AppNavigationProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS = [
+interface NavItemConfig {
+  href: string;
+  label: string;
+  sublabel: string;
+  icon: React.ComponentType<{ className?: string }>;
+  adminOnly?: boolean;
+  roles?: UserRole[];
+}
+
+const NAV_ITEMS: NavItemConfig[] = [
   {
     href: '/',
     label: 'Matriz de Gestão',
@@ -53,6 +63,13 @@ const NAV_ITEMS = [
     label: 'Comissão de Fiscalização',
     sublabel: 'Portarias DOERJ & Servidores',
     icon: Users,
+  },
+  {
+    href: '/importacoes',
+    label: 'Importações & Captura',
+    sublabel: 'SIAFE-Rio, Planilhas & DOERJ',
+    icon: Upload,
+    roles: ['ADMIN', 'GESTOR_CONTRATOS', 'FINANCEIRO'],
   },
   {
     href: '/auditoria',
@@ -83,48 +100,53 @@ export function AppNavigation({ userEmail, profile, children }: AppNavigationPro
   const visibleNavItems = useMemo(() => {
     return NAV_ITEMS.filter((item) => {
       if (item.adminOnly && !isAdmin) return false;
+      if (item.roles && (!profile?.role || !item.roles.includes(profile.role))) return false;
       return true;
     });
-  }, [isAdmin]);
+  }, [isAdmin, profile?.role]);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans antialiased">
-      {/* Barra de Topo Governamental Oficial */}
-      <header className="h-16 bg-white border-b border-slate-200/80 sticky top-0 z-40 shadow-xs">
+      {/* Barra de Topo Governamental Oficial (Padrão Navy SUPAF / SEMPI) */}
+      <header className="h-16 bg-gradient-to-r from-[#0D1B2E] via-[#142842] to-[#1E3A5F] text-white border-b-2 border-amber-500 sticky top-0 z-40 shadow-sm">
         <div className="h-full px-4 sm:px-6 flex items-center justify-between">
           <div className="flex items-center gap-3 sm:gap-4">
             {/* Botão Hambúrguer Mobile / Tablet */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+              className="md:hidden p-2 text-slate-200 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
               aria-label="Abrir Menu de Navegação"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
 
-            <Link href="/" className="flex items-center gap-2.5 group">
-              <div className="w-9 h-9 bg-sempi-plum text-white flex items-center justify-center font-bold rounded-lg shadow-xs group-hover:bg-sempi-plum-hover transition-colors">
-                <Building2 className="w-5 h-5" />
+            <Link href="/" className="flex items-center gap-3 group">
+              <div className="h-10 w-10 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center p-1 shrink-0">
+                <img
+                  src="/images/AVATAR_GOVRJ_branco.png"
+                  alt="Governo do Estado do RJ"
+                  className="h-full w-auto object-contain"
+                />
               </div>
               <div>
-                <div className="text-[10px] uppercase font-bold tracking-wider text-slate-500 leading-tight">
-                  Governo do Estado do Rio de Janeiro
+                <div className="text-[10px] uppercase font-bold tracking-wider text-amber-400 leading-tight">
+                  Governo do Estado do Rio de Janeiro • Órgão 59000
                 </div>
-                <div className="text-base font-serif font-bold text-sempi-plum leading-tight">
+                <div className="text-base font-serif font-bold text-white leading-tight tracking-tight">
                   SGC — SEMPI
                 </div>
               </div>
             </Link>
 
-            <div className="hidden lg:block h-5 w-[1px] bg-slate-200 mx-2" />
+            <div className="hidden lg:block h-5 w-[1px] bg-white/15 mx-2" />
 
-            <div className="hidden lg:flex items-center gap-2 text-xs text-slate-500 font-mono">
-              <span className="px-2 py-0.5 bg-slate-100 border border-slate-200/60 rounded-md font-medium">
+            <div className="hidden lg:flex items-center gap-2 text-xs text-slate-300 font-mono">
+              <span className="px-2 py-0.5 bg-white/10 border border-white/15 rounded-md font-medium text-slate-100">
                 Exercício 2026
               </span>
               <span>•</span>
-              <span className="text-sempi-teal font-semibold">Lei nº 14.133/21</span>
+              <span className="text-amber-300 font-semibold">Lei nº 14.133/21</span>
             </div>
           </div>
 
@@ -133,34 +155,34 @@ export function AppNavigation({ userEmail, profile, children }: AppNavigationPro
             {profile ? (
               <div className="flex items-center gap-2.5">
                 <div className="text-right hidden sm:block">
-                  <div className="text-xs font-semibold text-slate-900 leading-tight">
+                  <div className="text-xs font-semibold text-white leading-tight">
                     {profile.nome_completo}
                   </div>
-                  <div className="flex items-center gap-1.5 justify-end text-[11px] text-slate-500 mt-0.5">
+                  <div className="flex items-center gap-1.5 justify-end text-[11px] text-slate-300 mt-0.5">
                     <span className="truncate max-w-[150px]">{profile.setor}</span>
                     <span>•</span>
                     <CodeBadge
                       value={profile.id_funcional}
                       label="ID"
                       copyable={false}
-                      className="py-0 px-1 text-[10px] bg-slate-100 text-slate-700 border-slate-200"
+                      className="py-0 px-1 text-[10px] bg-white/10 text-slate-100 border-white/20"
                     />
                   </div>
                 </div>
 
-                <div className="px-2.5 py-1 bg-sempi-plum text-white text-[10px] font-mono uppercase tracking-wider font-bold rounded-md shadow-xs">
+                <div className="px-2.5 py-1 bg-amber-500 text-[#0D1B2E] text-[10px] font-mono uppercase tracking-wider font-bold rounded-md shadow-xs">
                   {profile.role}
                 </div>
               </div>
             ) : userEmail ? (
-              <div className="text-xs font-mono text-slate-500 hidden sm:block">{userEmail}</div>
+              <div className="text-xs font-mono text-slate-300 hidden sm:block">{userEmail}</div>
             ) : null}
 
             <form action={signOutAction}>
               <button
                 type="submit"
                 title="Encerrar Sessão"
-                className="p-2 text-slate-500 hover:text-red-700 hover:bg-red-50 border border-slate-200 rounded-lg transition-colors cursor-pointer"
+                className="p-2 text-slate-200 hover:text-white hover:bg-white/10 border border-white/20 rounded-lg transition-colors cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -207,14 +229,14 @@ export function AppNavigation({ userEmail, profile, children }: AppNavigationPro
                     group flex items-start gap-3 px-3.5 py-3 rounded-lg border transition-all duration-150
                     ${
                       isActive
-                        ? 'bg-sempi-plum/5 border-sempi-plum/20 text-sempi-plum font-semibold shadow-xs'
+                        ? 'bg-[#142842] border-[#1E3A5F] border-l-4 border-l-amber-500 text-white font-semibold shadow-xs'
                         : 'border-transparent text-slate-700 hover:bg-slate-50 hover:border-slate-200/60'
                     }
                   `}
                 >
                   <Icon
                     className={`w-4 h-4 mt-0.5 shrink-0 transition-colors ${
-                      isActive ? 'text-sempi-plum' : 'text-slate-400 group-hover:text-sempi-plum'
+                      isActive ? 'text-amber-400' : 'text-slate-400 group-hover:text-[#1E3A5F]'
                     }`}
                   />
                   <div className="flex-1 min-w-0">
@@ -223,12 +245,16 @@ export function AppNavigation({ userEmail, profile, children }: AppNavigationPro
                       <ChevronRight
                         className={`w-3.5 h-3.5 transition-transform ${
                           isActive
-                            ? 'text-sempi-plum opacity-100 translate-x-0.5'
+                            ? 'text-amber-400 opacity-100 translate-x-0.5'
                             : 'text-slate-300 opacity-0 group-hover:opacity-100'
                         }`}
                       />
                     </div>
-                    <div className="text-[10px] text-slate-400 truncate mt-0.5 font-normal">
+                    <div
+                      className={`text-[10px] truncate mt-0.5 font-normal ${
+                        isActive ? 'text-slate-300' : 'text-slate-400'
+                      }`}
+                    >
                       {item.sublabel}
                     </div>
                   </div>

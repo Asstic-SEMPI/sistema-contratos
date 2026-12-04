@@ -10,6 +10,7 @@ import { ReguaTemporalVigencia } from '@/components/contratos/ReguaTemporalVigen
 import { ReguaEvolucaoValor } from '@/components/contratos/ReguaEvolucaoValor';
 import { NovoAditivoDrawer } from '@/components/contratos/NovoAditivoDrawer';
 import { EditarContratoDrawer } from '@/components/contratos/EditarContratoDrawer';
+import { CapturaDocumentoDrawer } from '@/components/importacoes/CapturaDocumentoDrawer';
 import { EditarAditivoDrawer } from '@/components/contratos/EditarAditivoDrawer';
 import { NovoFiscalDrawer } from '@/components/contratos/NovoFiscalDrawer';
 import { EditarFiscalDrawer } from '@/components/contratos/EditarFiscalDrawer';
@@ -197,6 +198,9 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
 
         <div className="flex items-center gap-2 flex-wrap">
           {canEdit && <EditarContratoDrawer contrato={contrato} />}
+          {profile && ['ADMIN', 'GESTOR_CONTRATOS'].includes(profile.role) && (
+            <CapturaDocumentoDrawer contrato={contrato} />
+          )}
           <StatusBadge tipoFormalizacao={contrato.tipo_formalizacao} />
           <StatusBadge status={contrato.status} diasRestantes={diasRestantes} />
           <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
@@ -495,6 +499,16 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
       <HairlineCard
         title={`Notas de Empenho SIAFE-Rio & Execução Financeira (${empenhos.length})`}
         subtitle="Empenhos originais, eventos de reforço/anulação e notas fiscais liquidadas"
+        action={
+          profile && ['ADMIN', 'FINANCEIRO'].includes(profile.role) ? (
+            <Link
+              href="/importacoes?aba=financeiro"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#335C67]/30 bg-[#335C67]/10 hover:bg-[#335C67]/20 text-[#335C67] text-xs font-semibold rounded-sm transition-colors"
+            >
+              <span>Importar execução SIAFE-Rio</span>
+            </Link>
+          ) : undefined
+        }
         noPadding
       >
         <div className="p-3 sm:p-5">

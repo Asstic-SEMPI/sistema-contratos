@@ -163,8 +163,13 @@ export function TabelaEmpenhosTree({
                         </button>
                       </td>
                       <td className="p-3 font-bold text-ledger-text">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <CodeBadge value={emp.numero_nota_empenho} />
+                          {emp.origem_registro === 'IMPORTACAO_SIAFE' && (
+                            <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 bg-[#0D3B3E]/10 text-[#0D3B3E] border border-[#0D3B3E]/25 rounded-sm">
+                              SIAFE
+                            </span>
+                          )}
                           {totalSubRegistros > 0 && (
                             <span className="text-[10px] bg-ledger-subtle text-ledger-muted px-1 border border-ledger-border">
                               +{totalSubRegistros}
@@ -361,7 +366,7 @@ export function TabelaEmpenhosTree({
                                       <th className="p-2">Nota Liquidação (NL)</th>
                                       <th className="p-2">Data Emissão NL</th>
                                       <th className="p-2 text-right">Valor Liquidado</th>
-                                      <th className="p-2">Pagamento OB</th>
+                                      <th className="p-2">Ordem Bancária / Pagamento</th>
                                       <th className="p-2 text-center">Ações</th>
                                     </tr>
                                   </thead>
@@ -369,7 +374,14 @@ export function TabelaEmpenhosTree({
                                     {liquidacoes.map((liq) => (
                                       <tr key={liq.id} className="hover:bg-ledger-subtle/30">
                                         <td className="p-2 font-bold text-ledger-text">
-                                          <CodeBadge value={liq.numero_nota_fiscal} />
+                                          <div className="flex items-center gap-1.5 flex-wrap">
+                                            <CodeBadge value={liq.numero_nota_fiscal} />
+                                            {liq.dados_nf_pendentes && (
+                                              <span className="px-1.5 py-0.5 text-[9px] font-mono uppercase bg-amber-50 text-amber-800 border border-amber-200 rounded-sm">
+                                                NF a informar
+                                              </span>
+                                            )}
+                                          </div>
                                         </td>
                                         <td className="p-2">{formatDate(liq.data_emissao_nota_fiscal)}</td>
                                         <td className="p-2 font-bold text-sempi-plum">
@@ -386,13 +398,25 @@ export function TabelaEmpenhosTree({
                                           <MoneyCell value={liq.valor_liquidado} size="sm" />
                                         </td>
                                         <td className="p-2">
-                                          {liq.data_pagamento_ob ? (
-                                            <span className="text-status-vigente font-bold">
-                                              {formatDate(liq.data_pagamento_ob)}
-                                            </span>
-                                          ) : (
-                                            <span className="text-ledger-muted italic">Pendente</span>
-                                          )}
+                                          <div className="space-y-0.5">
+                                            {liq.ordem_bancaria && (
+                                              <CodeBadge value={liq.ordem_bancaria} />
+                                            )}
+                                            {typeof liq.valor_pago === 'number' && liq.valor_pago > 0 && (
+                                              <div>
+                                                <MoneyCell value={liq.valor_pago} size="sm" />
+                                              </div>
+                                            )}
+                                            {!liq.ordem_bancaria && !liq.valor_pago && (
+                                              liq.data_pagamento_ob ? (
+                                                <span className="text-status-vigente font-bold">
+                                                  {formatDate(liq.data_pagamento_ob)}
+                                                </span>
+                                              ) : (
+                                                <span className="text-ledger-muted italic">Pendente</span>
+                                              )
+                                            )}
+                                          </div>
                                         </td>
                                         <td className="p-2 text-center">
                                           <EditarLiquidacaoDrawer

@@ -1,0 +1,4 @@
+Tipo Formalização;Número Contrato;Processo SEI;Chave SIGA;CNPJ Contratada;Razão Social;Objeto;Valor Inicial;Data Publicação PNCP;Início Vigência;Fim Vigência;Tipo Contrato;Tipo Licitação;Emergencial;Status;Observações
+CONTRATO_FORMAL;010/2026;SEI-150001/000101/2026;SIGA-2026-010;12.345.678/0001-90;EMPRESA ALFA LTDA;Serviços continuados de limpeza predial;120.000,00;2026-01-05;2026-01-10;2027-01-09;CONTINUO;PREGAO_ELETRONICO;NÃO;VIGENTE;Contrato válido
+CONTRATO_FORMAL;;SEI-150001/000102/2026;SIGA-2026-011;12.345.678/0001-90;EMPRESA ALFA LTDA;Contrato formal sem número para validar erro;50.000,00;2026-01-05;2026-01-10;2027-01-09;ESCOPO;PREGAO_ELETRONICO;NÃO;VIGENTE;Deve falhar
+NOTA_EMPENHO_FORCA_CONTRATO;;SEI-150001/000103/2026;SIGA-2026-012;98.765.432/0001-10;EMPRESA BETA SA;Aquisição imediata de material de expediente Art. 95;18.500,00;2026-02-01;2026-02-02;2026-03-04;ESCOPO;DISPENSA_LICITACAO;NÃO;VIGENTE;Art 95 válido sem número

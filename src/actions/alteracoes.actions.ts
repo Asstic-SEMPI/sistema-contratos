@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getUserProfile } from '@/lib/auth/get-user-profile';
 import { alteracaoSchema } from '@/lib/validators/alteracao.schema';
 import { revalidatePath } from 'next/cache';
+import { revalidateSgcRoutes } from '@/lib/revalidate-sgc';
 import type { Database } from '@/lib/types/database.types';
 
 type AlteracaoInsert = Database['public']['Tables']['alteracoes_contratuais']['Insert'];
@@ -174,6 +175,7 @@ export async function createAlteracaoAction(
   revalidatePath(`/contratos/${payload.contrato_id}`);
   revalidatePath('/contratos');
   revalidatePath('/');
+  revalidateSgcRoutes();
 
   return {
     success: true,
@@ -295,6 +297,7 @@ export async function updateAlteracaoAction(
   revalidatePath(`/contratos/${payload.contrato_id}`);
   revalidatePath('/contratos');
   revalidatePath('/');
+  revalidateSgcRoutes();
 
   return {
     success: true,

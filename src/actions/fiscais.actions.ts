@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getUserProfile } from '@/lib/auth/get-user-profile';
 import { fiscalSchema, swapFiscalSchema } from '@/lib/validators/fiscal.schema';
 import { revalidatePath } from 'next/cache';
+import { revalidateSgcRoutes } from '@/lib/revalidate-sgc';
 import type { Database } from '@/lib/types/database.types';
 
 type FiscalInsert = Database['public']['Tables']['contrato_fiscais']['Insert'];
@@ -111,6 +112,7 @@ export async function designarFiscalAction(
   revalidatePath(`/contratos/${payload.contrato_id}`);
   revalidatePath('/fiscais');
   revalidatePath('/');
+  revalidateSgcRoutes();
 
   return {
     success: true,
@@ -234,6 +236,7 @@ export async function swapFiscalAction(
   revalidatePath(`/contratos/${payload.contrato_id}`);
   revalidatePath('/fiscais');
   revalidatePath('/');
+  revalidateSgcRoutes();
 
   return {
     success: true,

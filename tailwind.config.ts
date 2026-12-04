@@ -18,15 +18,26 @@ const config: Config = {
           text: "#0F172A",       // Slate-900 legibilidade superior
           muted: "#64748B",      // Slate-500
         },
+        navy: {
+          950: "#0D1B2E",
+          900: "#142842",
+          800: "#1E3A5F",
+          700: "#0F355E",
+        },
+        slatebrand: {
+          700: "#274851",
+          600: "#335C67",
+          500: "#4F7782",
+        },
         sempi: {
-          plum: "var(--sempi-plum, #581526)",
-          "plum-hover": "var(--sempi-plum-hover, #420F1D)",
-          "plum-light": "var(--sempi-plum-light, #FDF2F4)",
-          "plum-border": "var(--sempi-plum-border, #F3D1D9)",
-          teal: "var(--sempi-teal, #0D3B3E)",
-          "teal-hover": "var(--sempi-teal-hover, #09292B)",
-          "teal-light": "var(--sempi-teal-light, #F0FDFA)",
-          "teal-border": "var(--sempi-teal-border, #CCFBF1)",
+          plum: "var(--sempi-plum, #1E3A5F)",
+          "plum-hover": "var(--sempi-plum-hover, #142842)",
+          "plum-light": "var(--sempi-plum-light, #EFF6FF)",
+          "plum-border": "var(--sempi-plum-border, #BFDBFE)",
+          teal: "var(--sempi-teal, #335C67)",
+          "teal-hover": "var(--sempi-teal-hover, #274851)",
+          "teal-light": "var(--sempi-teal-light, #F0F9FA)",
+          "teal-border": "var(--sempi-teal-border, #CBD5E1)",
         },
         status: {
           vigente: "#15803D",

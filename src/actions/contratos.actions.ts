@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getUserProfile } from '@/lib/auth/get-user-profile';
 import { contratoSchema } from '@/lib/validators/contrato.schema';
 import { revalidatePath } from 'next/cache';
+import { revalidateSgcRoutes } from '@/lib/revalidate-sgc';
 import type { Database, StatusInstrumento } from '@/lib/types/database.types';
 
 type ContratoInsert = Database['public']['Tables']['contratos']['Insert'];
@@ -171,6 +172,7 @@ export async function createContratoAction(
 
   revalidatePath('/contratos');
   revalidatePath('/');
+  revalidateSgcRoutes();
 
   return {
     success: true,
@@ -314,6 +316,7 @@ export async function updateContratoAction(
   revalidatePath(`/contratos/${contratoId}`);
   revalidatePath('/contratos');
   revalidatePath('/');
+  revalidateSgcRoutes();
 
   return {
     success: true,

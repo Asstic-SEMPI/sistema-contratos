@@ -8,8 +8,23 @@
   --surface: #FFFFFF;
   --border-ledger: #E2E8F0;
   --border-strong: #CBD5E1;
-  --sempi-plum: #581526;
-  --sempi-teal: #0D3B3E;
+  --gov-navy-950: #0D1B2E;
+  --gov-navy-900: #142842;
+  --gov-navy-800: #1E3A5F;
+  --gov-gold: #F59E0B;
+  --sempi-plum: #1E3A5F;
+  --sempi-plum-hover: #142842;
+  --sempi-plum-light: #EFF6FF;
+  --sempi-plum-border: #BFDBFE;
+  --sempi-teal: #335C67;
+  --sempi-teal-hover: #274851;
+  --sempi-teal-light: #F0F9FA;
+  --sempi-teal-border: #CBD5E1;
+}
+
+::selection {
+  background: #1E3A5F;
+  color: #FFFFFF;
 }
 
 body {

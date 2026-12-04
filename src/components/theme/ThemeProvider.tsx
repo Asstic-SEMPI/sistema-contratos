@@ -21,7 +21,22 @@ export interface ThemeDefinition {
 export const THEMES: ThemeDefinition[] = [
   {
     id: 'sempi-padrao',
-    name: '1. Padrão SEMPI RJ',
+    name: '1. Padrão Institucional SUPAF / SEMPI',
+    description: 'Azul Marinho Governamental (#1E3A5F) & Slate-Teal (#335C67)',
+    colors: {
+      primary: '#1E3A5F',
+      primaryHover: '#142842',
+      secondary: '#335C67',
+      secondaryHover: '#274851',
+      primaryLight: '#EFF6FF',
+      primaryBorder: '#BFDBFE',
+      secondaryLight: '#F0F9FA',
+      secondaryBorder: '#CBD5E1',
+    },
+  },
+  {
+    id: 'ameixa-editorial',
+    name: '2. Ameixa Editorial (Clássico)',
     description: 'Ameixa Profundo Institucional & Verde-Petróleo Técnico',
     colors: {
       primary: '#581526',

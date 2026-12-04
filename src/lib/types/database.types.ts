@@ -15,6 +15,8 @@ export type StatusInstrumento = 'VIGENTE' | 'ENCERRADO' | 'RESCINDIDO' | 'SUSPEN
 export type TipoEventoEmpenho = 'REFORCO' | 'ANULACAO_PARCIAL' | 'ANULACAO_TOTAL' | 'CANCELAMENTO_RP';
 export type TipoContrato = 'CONTINUO' | 'ESCOPO';
 export type TipoLicitacao = 'PREGAO_ELETRONICO' | 'DISPENSA_LICITACAO' | 'INEXIGIBILIDADE' | 'CONCORRENCIA';
+export type OrigemRegistro = 'MANUAL' | 'IMPORTACAO_SIAFE';
+export type TipoLoteImportacao = 'EXECUCAO_FINANCEIRA' | 'CARGA_CONTRATOS';
 
 export interface Database {
   public: {
@@ -363,6 +365,15 @@ export interface Database {
           valor_anulado: number;
           saldo_empenho_liquido: number;
           vinculo_automatico_detectado: string | null;
+          unidade_orcamentaria?: string | null;
+          credor?: string | null;
+          acao_descricao?: string | null;
+          fonte_descricao?: string | null;
+          marcador_fonte?: string | null;
+          tipo_licitacao_siafe?: string | null;
+          nota_reserva?: string | null;
+          origem_registro?: OrigemRegistro;
+          importado_em?: string | null;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -384,6 +395,15 @@ export interface Database {
           valor_reforcado?: number;
           valor_anulado?: number;
           vinculo_automatico_detectado?: string | null;
+          unidade_orcamentaria?: string | null;
+          credor?: string | null;
+          acao_descricao?: string | null;
+          fonte_descricao?: string | null;
+          marcador_fonte?: string | null;
+          tipo_licitacao_siafe?: string | null;
+          nota_reserva?: string | null;
+          origem_registro?: OrigemRegistro;
+          importado_em?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -405,6 +425,15 @@ export interface Database {
           valor_reforcado?: number;
           valor_anulado?: number;
           vinculo_automatico_detectado?: string | null;
+          unidade_orcamentaria?: string | null;
+          credor?: string | null;
+          acao_descricao?: string | null;
+          fonte_descricao?: string | null;
+          marcador_fonte?: string | null;
+          tipo_licitacao_siafe?: string | null;
+          nota_reserva?: string | null;
+          origem_registro?: OrigemRegistro;
+          importado_em?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -437,6 +466,8 @@ export interface Database {
           data_evento: string;
           valor_evento: number;
           motivo: string;
+          origem_registro?: OrigemRegistro;
+          importado_em?: string | null;
           created_by: string | null;
           created_at: string;
         };
@@ -450,6 +481,8 @@ export interface Database {
           data_evento: string;
           valor_evento: number;
           motivo: string;
+          origem_registro?: OrigemRegistro;
+          importado_em?: string | null;
           created_by?: string | null;
           created_at?: string;
         };
@@ -463,6 +496,8 @@ export interface Database {
           data_evento?: string;
           valor_evento?: number;
           motivo?: string;
+          origem_registro?: OrigemRegistro;
+          importado_em?: string | null;
           created_by?: string | null;
           created_at?: string;
         };
@@ -488,6 +523,11 @@ export interface Database {
           data_emissao_nl: string;
           valor_liquidado: number;
           data_pagamento_ob: string | null;
+          ordem_bancaria?: string | null;
+          valor_pago?: number;
+          origem_registro?: OrigemRegistro;
+          dados_nf_pendentes?: boolean;
+          importado_em?: string | null;
           created_by: string | null;
           created_at: string;
         };
@@ -502,6 +542,11 @@ export interface Database {
           data_emissao_nl: string;
           valor_liquidado: number;
           data_pagamento_ob?: string | null;
+          ordem_bancaria?: string | null;
+          valor_pago?: number;
+          origem_registro?: OrigemRegistro;
+          dados_nf_pendentes?: boolean;
+          importado_em?: string | null;
           created_by?: string | null;
           created_at?: string;
         };
@@ -516,6 +561,11 @@ export interface Database {
           data_emissao_nl?: string;
           valor_liquidado?: number;
           data_pagamento_ob?: string | null;
+          ordem_bancaria?: string | null;
+          valor_pago?: number;
+          origem_registro?: OrigemRegistro;
+          dados_nf_pendentes?: boolean;
+          importado_em?: string | null;
           created_by?: string | null;
           created_at?: string;
         };
@@ -664,6 +714,36 @@ export interface Database {
           }
         ];
       };
+      importacoes_lotes: {
+        Row: {
+          id: string;
+          tipo: TipoLoteImportacao;
+          arquivos: string[];
+          hash_previa: string;
+          resumo: Json;
+          usuario_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          tipo: TipoLoteImportacao;
+          arquivos?: string[];
+          hash_previa: string;
+          resumo?: Json;
+          usuario_id?: string | null;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: "importacoes_lotes_usuario_id_fkey";
+            columns: ["usuario_id"];
+            isOneToOne: false;
+            referencedRelation: "perfis_usuarios";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -676,6 +756,24 @@ export interface Database {
           p_contrato_id: string;
         };
         Returns: boolean;
+      };
+      fn_recalcular_contrato: {
+        Args: {
+          p_contrato_id: string;
+        };
+        Returns: undefined;
+      };
+      fn_importar_execucao_financeira: {
+        Args: {
+          p_payload: Json;
+        };
+        Returns: Json;
+      };
+      fn_importar_contratos_lote: {
+        Args: {
+          p_payload: Json;
+        };
+        Returns: Json;
       };
     };
     Enums: {
