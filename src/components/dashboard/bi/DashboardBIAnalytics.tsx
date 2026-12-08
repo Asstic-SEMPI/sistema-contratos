@@ -15,28 +15,26 @@ export function DashboardBIAnalytics({ dataset }: { dataset: DashboardBIDataSet 
   return (
     <CrossFilterProvider dataset={dataset}>
       <div className="space-y-6">
-        {/* Título de Dossiê Editorial Swiss Ledger */}
-        <div className="border-b border-slate-200/80 pb-5">
+        {/* Cabeçalho Principal */}
+        <div className="border-b border-slate-200 pb-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-1.5">
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-slate-500">
-              <span>Painel Executivo de BI</span>
-              <span>/</span>
-              <span className="text-sempi-plum font-semibold">SEMPI-RJ</span>
-              <span>/</span>
-              <span className="text-teal-700 font-medium">Power BI Analytics Engine</span>
+            <div className="flex items-center gap-2 text-xs font-sans font-medium text-slate-500">
+              <span>Painel de Gestão</span>
+              <span className="text-slate-300">·</span>
+              <span className="text-[#1E3A5F] font-semibold">SEMPI-RJ</span>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-teal-50 border border-teal-200 text-teal-800 rounded-md text-[11px] font-mono">
-              <span className="w-2 h-2 rounded-full bg-teal-600 animate-pulse" />
-              <span>Cross-Filtering Bidirecional Ativo</span>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#335C67]/10 border border-[#335C67]/25 text-[#335C67] rounded-sm text-xs font-medium self-start sm:self-auto">
+              <span className="w-2 h-2 rounded-full bg-[#335C67]" />
+              <span>Filtros interativos ativos</span>
             </div>
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-serif font-bold text-slate-900 tracking-tight">
-            Execução Contratual, Vigência & Auditoria Financeira
+            Gestão de Contratos e Execução Financeira
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Análise bidirecional integrada: Vigência e Aditivos cruzados com a Tríade Orçamentária (Global, Empenhado e Liquidado).
+          <p className="text-sm text-slate-600 mt-1">
+            Acompanhe valores, vigências e pagamentos em tempo real. Clique em qualquer gráfico ou cartão para filtrar os dados.
           </p>
         </div>
 

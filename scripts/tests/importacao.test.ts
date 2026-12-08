@@ -21,7 +21,12 @@ import {
 } from '../../src/lib/import/financeiro-diff';
 import { computePreviewHash } from '../../src/lib/import/hash';
 import { parseContratosPlanilha } from '../../src/lib/import/contratos-planilha';
-import { extrairSugestoes } from '../../src/lib/import/documento-extractor';
+import {
+  extrairSugestoes,
+  extrairSugestoesDoerj,
+  normalizeDoerjText,
+} from '../../src/lib/import/documento-extractor';
+import { parseIoerjSearchHtml } from '../../src/lib/import/ioerj-client';
 
 const FIXTURES_DIR = path.join(process.cwd(), 'scripts', 'fixtures');
 
@@ -303,4 +308,182 @@ test('computePreviewHash é estável para diferentes ordens de chaves e arrays d
   const hash2 = computePreviewHash(opsB, { empenhos: ['a', 'b'], eventos: [], liquidacoes: [] });
   assert.equal(hash1, hash2);
   assert.equal(hash1.length, 64);
+});
+
+test('extrairSugestoesDoerj classifica corretamente as 3 tabelas do schema doerj', () => {
+  const sugContrato = extrairSugestoesDoerj({
+    tabela: 'extrato_instrumento_contratual',
+    id_registro: 101,
+    tipo: 'EXTRATO DE CONTRATO',
+    data_publicacao: '2025-03-10',
+    ano: 2025,
+    texto:
+      'EXTRATO DE CONTRATO Nº 012/2025. Processo SEI-310003/000456/2025. Contratada CNPJ 12.345.678/0001-90. Valor R$ 150.000,00.',
+    arquivo_origem: 'doerj_20250310.pdf',
+    imported_at: null,
+  });
+  assert.equal(sugContrato.tipoDetectado, 'CONTRATO');
+  assert.equal(sugContrato.contrato.processo_sei, 'SEI-310003/000456/2025');
+  assert.equal(sugContrato.contrato.numero_contrato, '012/2025');
+  assert.equal(sugContrato.evidencias.fonte_doerj?.confianca, 'ALTA');
+
+  const sugAditivo = extrairSugestoesDoerj({
+    tabela: 'extrato_termo_aditivo',
+    id_registro: 202,
+    tipo: 'TERMO ADITIVO',
+    data_publicacao: '2026-03-12',
+    ano: 2026,
+    texto:
+      'EXTRATO DE 1º TERMO ADITIVO AO CONTRATO Nº 012/2025. Processo SEI-310003/000456/2025. Prorrogação de vigência de 10/03/2026 a 09/03/2027.',
+    arquivo_origem: 'doerj_20260312.pdf',
+    imported_at: null,
+  });
+  assert.equal(sugAditivo.tipoDetectado, 'ALTERACAO');
+  assert.equal(sugAditivo.alteracao.tipo, 'ADITIVO_PRAZO');
+  assert.equal(sugAditivo.alteracao.publicacao_doerj_data, '2026-03-12');
+
+  const sugApostilamento = extrairSugestoesDoerj({
+    tabela: 'extrato_termo',
+    id_registro: 303,
+    tipo: 'TERMO DE APOSTILAMENTO',
+    data_publicacao: '2026-04-01',
+    ano: 2026,
+    texto:
+      '1º APOSTILAMENTO AO CONTRATO Nº 012/2025. Processo SEI-310003/000456/2025. Reajuste contratual no valor de R$ 7.500,00.',
+    arquivo_origem: 'doerj_20260401.pdf',
+    imported_at: null,
+  });
+  assert.equal(sugApostilamento.tipoDetectado, 'ALTERACAO');
+  assert.equal(sugApostilamento.alteracao.tipo, 'APOSTILAMENTO');
+  assert.equal(sugApostilamento.alteracao.publicacao_doerj_data, '2026-04-01');
+});
+
+test('extrairSugestoesDoerj extrai campos reais do DOERJ-RJ (R sem $, SEM nº, razão social, objeto e vigência em meses)', () => {
+  const realContrato = extrairSugestoesDoerj({
+    tabela: 'extrato_instrumento_contratual',
+    id_registro: 2603639,
+    tipo: 'I - Extrato de Instrumento Contratual',
+    data_publicacao: '2024-10-25',
+    ano: 2024,
+    texto: [
+      'EXTRATO DE INSTRUMENTO CONTRATUAL',
+      'Contrato SEM nº 004/2024.',
+      'ESTADO DO RIO DE JANEIRO, PELA SECRETARIA DE ESTADO DA MULHER e a WEBTRIP AGÊNCIA DE VIAGENS E TURISMO EIRELI.',
+      'Prestação de serviços de agenciamento de viagens na forma do Termo de Referência e do instrumento convocatório.',
+      'De 12 (doze) meses, valendo a data da publicação do extrato como termo inicial de vigência.',
+      '24/10/2024.',
+      'R 355.200,0000 (trezentos e cinquenta e cinco mil e duzentos reais).',
+      'PROCESSO Nº SEI-380001/000653/2024.',
+    ].join('\n'),
+    arquivo_origem: null,
+    imported_at: null,
+  });
+
+  assert.equal(realContrato.tipoDetectado, 'CONTRATO');
+  assert.equal(realContrato.contrato.numero_contrato, '004/2024');
+  assert.equal(realContrato.contrato.processo_sei, 'SEI-380001/000653/2024');
+  assert.equal(
+    realContrato.contrato.contratada_razao_social,
+    'WEBTRIP AGÊNCIA DE VIAGENS E TURISMO EIRELI'
+  );
+  assert.equal(realContrato.contrato.valor_inicial, 355200);
+  assert.equal(realContrato.contrato.data_vigencia_inicio_original, '2024-10-25');
+  assert.equal(realContrato.contrato.data_vigencia_fim_original, '2025-10-24');
+  assert.equal(realContrato.contrato.data_publicacao_pncp, '2024-10-25');
+  assert.ok(realContrato.contrato.objeto?.includes('agenciamento de viagens'));
+
+  const realAditivo = extrairSugestoesDoerj({
+    tabela: 'extrato_termo_aditivo',
+    id_registro: 2774010,
+    tipo: 'I - Extrato de Termo Aditivo',
+    data_publicacao: '2026-10-29',
+    ano: 2026,
+    texto: [
+      'EXTRATO DE TERMO ADITIVO',
+      '3º Termo Aditivo ao Contrato SEMPI n° 004/2024',
+      ': SECRETARIA DE ESTADO DA MULHER E DE POLÍTICAS INCLUSIVAS E A EMPRESA WEBTRIP AGÊNCIA DE VIAGENS E TURISMO LTDA',
+      'Constitui objeto do presente instrumento a prorrogação do prazo de vigência do Contrato SEMPI nº 004/2024.',
+      ': 20/10/2026',
+      ': Pelo presente instrumento fica prorrogado o prazo de vigência do contrato por 12 (doze) meses, contados a partir de 25/10/2026, dando-se ao contrato o prazo total de 36 (trinta e seis) meses.',
+      'Dá-se ao termo aditivo o valor de R 444.000,00 (quatrocentos e quarenta e quatro mil reais), totalizando o contrato o valor de R 1.332.000,00 (um milhão e trezentos e trinta e dois mil reais).',
+      'SEI-380001/000653/2024.',
+    ].join('\n'),
+    arquivo_origem: null,
+    imported_at: null,
+  });
+
+  assert.equal(realAditivo.tipoDetectado, 'ALTERACAO');
+  assert.equal(realAditivo.alteracao.procedimento, '3º Termo Aditivo');
+  assert.equal(realAditivo.alteracao.tipo, 'ADITIVO_MISTO');
+  assert.equal(realAditivo.alteracao.valor_diferenca, 444000);
+  assert.equal(realAditivo.alteracao.data_assinatura, '2026-10-20');
+  assert.equal(realAditivo.alteracao.vigencia_termo_inicio, '2026-10-25');
+  assert.equal(realAditivo.alteracao.vigencia_termo_fim, '2027-10-24');
+  assert.equal(realAditivo.alteracao.publicacao_doerj_data, '2026-10-29');
+
+  const realApostil = extrairSugestoesDoerj({
+    tabela: 'extrato_termo',
+    id_registro: 2781708,
+    tipo: 'I - Extrato de Termo',
+    data_publicacao: '2026-12-03',
+    ano: 2026,
+    texto: [
+      ': 4º Termo de Apostilamento Contrato SEM nº 002/2023.',
+      ': Secretaria de Estado da Mulher e de Políticas Inclusivas e a EMPRESA INTELIGÊNCIA ARTIFICIAL TECNOLOGIA E REFRIGERAÇÃO EIRELI.',
+      ': Inclusão de Fonte de Recurso 1.761.122 e 2.761.122 no Contrato Administrativo SEM nº 002/2023.',
+      ': 30/11/2026.',
+    ].join('\n'),
+    arquivo_origem: null,
+    imported_at: null,
+  });
+
+  assert.equal(realApostil.tipoDetectado, 'ALTERACAO');
+  assert.equal(realApostil.alteracao.procedimento, '4º Apostilamento');
+  assert.equal(realApostil.alteracao.tipo, 'APOSTILAMENTO');
+  assert.equal(realApostil.contrato.numero_contrato, '002/2023');
+  assert.equal(realApostil.alteracao.data_assinatura, '2026-11-30');
+  assert.equal(realApostil.alteracao.publicacao_doerj_data, '2026-12-03');
+  assert.ok(realApostil.alteracao.justificativa_resumo?.includes('Inclusão de Fonte'));
+});
+
+test('parseIoerjSearchHtml filtra apenas os 3 tipos permitidos e descarta Portaria/Resolução', () => {
+  const sampleHtml = `
+    <!-- comentário legado
+    <tr><td><a href="view_publicacao.php?id=999">99/99/9999 página 1 - Matéria Id: 999</a></td></tr>
+    <tr><td>Jornal: I</td><td>Tipo: I - Extrato de Termo</td></tr>
+    <tr><td>ignorar</td></tr>
+    -->
+    <table>
+      <tr><td><span class="style2"><a href="/portal/modules/conteudoonline/view_publicacao.php?id=2774010&tb=teste">29/10/2026 página 44 - Matéria Id: 2774010</a></span></td></tr>
+      <tr><td>Jornal: Poder Executivo</td><td>Tipo: I - Extrato de Termo Aditivo</td></tr>
+      <tr><td><span class="style4">3º Termo Aditivo ao Contrato SEMPI nº 004/2024 SEI-380001/000653/2024</span></td></tr>
+
+      <tr><td><span class="style2"><a href="/portal/modules/conteudoonline/view_publicacao.php?id=2700001&tb=teste">10/10/2026 página 12 - Matéria Id: 2700001</a></span></td></tr>
+      <tr><td>Jornal: Poder Executivo</td><td>Tipo: I - Portaria</td></tr>
+      <tr><td><span class="style4">Portaria de designação de fiscal SEI-380001/000653/2024</span></td></tr>
+
+      <tr><td><span class="style2"><a href="/portal/modules/conteudoonline/view_publicacao.php?id=2685230&tb=teste">25/11/2024 página 30 - Matéria Id: 2685230</a></span></td></tr>
+      <tr><td>Jornal: Poder Executivo</td><td>Tipo: I - Extrato de Termo</td></tr>
+      <tr><td><span class="style4">1º Termo de Apostilamento SEI-380001/000653/2024</span></td></tr>
+
+      <tr><td><span class="style2"><a href="/portal/modules/conteudoonline/view_publicacao.php?id=2603639&tb=teste">25/10/2024 página 21 - Matéria Id: 2603639</a></span></td></tr>
+      <tr><td>Jornal: Poder Executivo</td><td>Tipo: I - Extrato de Instrumento Contratual</td></tr>
+      <tr><td><span class="style4">Contrato SEM nº 004/2024 SEI-380001/000653/2024</span></td></tr>
+    </table>
+  `;
+
+  const hits = parseIoerjSearchHtml(sampleHtml);
+  assert.equal(hits.length, 3);
+  assert.deepEqual(
+    hits.map((h) => [h.id_registro, h.tabela, h.pagina]),
+    [
+      [2774010, 'extrato_termo_aditivo', '44'],
+      [2685230, 'extrato_termo', '30'],
+      [2603639, 'extrato_instrumento_contratual', '21'],
+    ]
+  );
+  assert.equal(hits[0].url_origem.includes('&tb='), false);
+
+  const norm = normalizeDoerjText('V A L O R : ses-\nsenta meses SEI-\n380001/000653/2024');
+  assert.ok(norm.includes('VALOR : sessenta meses SEI-380001/000653/2024'));
 });

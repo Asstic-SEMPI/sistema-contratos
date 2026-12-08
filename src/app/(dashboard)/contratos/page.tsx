@@ -189,18 +189,18 @@ export default async function ContratosPage({ searchParams }: ContratosPageProps
   return (
     <div className="space-y-6">
       {/* Cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-slate-500 mb-1">
-            <span>Dossiês Contratuais</span>
-            <span>/</span>
-            <span className="text-sempi-plum font-semibold">Lei nº 14.133/2021</span>
+          <div className="flex items-center gap-2 text-xs font-sans font-medium text-slate-500 mb-1">
+            <span>Contratos</span>
+            <span className="text-slate-300">·</span>
+            <span className="text-[#1E3A5F] font-semibold">Lei nº 14.133/2021</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-serif font-bold text-slate-900 tracking-tight">
-            Contratos Administrativos & Instrumentos Art. 95
+            Contratos Administrativos e Instrumentos Art. 95
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Gestão de vigências, classificação de execução, modalidades licitatórias e dotações orçamentárias.
+          <p className="text-sm text-slate-600 mt-1">
+            Consulte vigências, valores atualizados, modalidades e acesse o dossiê completo de cada instrumento.
           </p>
         </div>
 
@@ -208,7 +208,7 @@ export default async function ContratosPage({ searchParams }: ContratosPageProps
           {profile?.role !== 'CONSULTA_TCE' ? (
             <NovoContratoDrawer atasDisponiveis={atas || []} />
           ) : (
-            <div className="px-3 py-1.5 bg-slate-100 border border-slate-200 text-slate-600 rounded-lg text-xs font-mono">
+            <div className="px-3 py-1.5 bg-slate-100 border border-slate-200 text-slate-600 rounded-sm text-xs font-medium">
               Modo Somente Leitura (TCE/Auditoria)
             </div>
           )}
@@ -216,7 +216,7 @@ export default async function ContratosPage({ searchParams }: ContratosPageProps
       </div>
 
       {/* Barra de Filtros e Busca Rápida */}
-      <div className="bg-white border border-slate-200/80 rounded-xl p-3 sm:p-4 shadow-xs">
+      <div className="bg-white border border-slate-200 rounded-md p-4 shadow-xs">
         <form method="GET" className="space-y-3 text-xs">
           <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
             <div className="flex-1 min-w-[200px] relative">
@@ -225,18 +225,18 @@ export default async function ContratosPage({ searchParams }: ContratosPageProps
                 type="text"
                 name="q"
                 defaultValue={params.q}
-                placeholder="Buscar por Processo SEI, Chave SIGA, CNPJ, Razão Social ou Nº..."
-                className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 text-xs placeholder:text-slate-400 focus:outline-none focus:border-sempi-plum focus:ring-1 focus:ring-sempi-plum/20 transition-all"
+                placeholder="Buscar por Processo SEI, Chave SIGA, CNPJ, Empresa ou Nº do Contrato..."
+                className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-sm text-slate-900 text-sm placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#1E3A5F] focus:ring-1 focus:ring-[#1E3A5F]/20 transition-all"
               />
             </div>
 
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-              <div className="flex-1 sm:flex-none flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1">
-                <span className="text-[11px] font-sans font-semibold text-slate-500 uppercase">Instrumento:</span>
+              <div className="flex-1 sm:flex-none flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-sm px-2.5 py-1">
+                <span className="text-xs font-sans font-medium text-slate-500">Instrumento:</span>
                 <select
                   name="tipo"
                   defaultValue={tipoFilter || 'ALL'}
-                  className="bg-transparent text-xs text-slate-800 focus:outline-none py-1 cursor-pointer font-mono"
+                  className="bg-transparent text-xs font-medium text-slate-800 focus:outline-none py-1 cursor-pointer"
                 >
                   <option value="ALL">Todos os Tipos</option>
                   <option value="CONTRATO_FORMAL">Contrato Formal</option>
@@ -244,12 +244,12 @@ export default async function ContratosPage({ searchParams }: ContratosPageProps
                 </select>
               </div>
 
-              <div className="flex-1 sm:flex-none flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1">
-                <span className="text-[11px] font-sans font-semibold text-slate-500 uppercase">Status:</span>
+              <div className="flex-1 sm:flex-none flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-sm px-2.5 py-1">
+                <span className="text-xs font-sans font-medium text-slate-500">Status:</span>
                 <select
                   name="status"
                   defaultValue={statusFilter || 'ALL'}
-                  className="bg-transparent text-xs text-slate-800 focus:outline-none py-1 cursor-pointer font-mono"
+                  className="bg-transparent text-xs font-medium text-slate-800 focus:outline-none py-1 cursor-pointer"
                 >
                   <option value="ALL">Todos os Status</option>
                   <option value="VIGENTE">Vigente</option>
@@ -262,26 +262,26 @@ export default async function ContratosPage({ searchParams }: ContratosPageProps
 
               <button
                 type="submit"
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs transition-colors cursor-pointer shrink-0"
+                className="px-4 py-2 bg-[#1E3A5F] hover:bg-[#142842] text-white font-semibold rounded-sm text-xs transition-colors cursor-pointer shrink-0"
               >
                 Filtrar
               </button>
             </div>
           </div>
 
-          {/* Segunda Linha de Filtros: Novas Colunas */}
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-            <span className="text-[11px] font-mono uppercase text-slate-400 font-semibold flex items-center gap-1">
-              <Filter className="w-3 h-3" />
+          {/* Segunda Linha de Filtros */}
+          <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-slate-100">
+            <span className="text-xs font-sans font-medium text-slate-500 flex items-center gap-1">
+              <Filter className="w-3.5 h-3.5" />
               Classificações:
             </span>
 
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1">
-              <span className="text-[11px] font-sans font-semibold text-slate-500 uppercase">Tipo Contrato:</span>
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-sm px-2.5 py-1">
+              <span className="text-xs font-sans font-medium text-slate-500">Regime:</span>
               <select
                 name="tipo_contrato"
                 defaultValue={tipoContratoFilter || 'ALL'}
-                className="bg-transparent text-xs text-slate-800 focus:outline-none py-1 cursor-pointer font-mono"
+                className="bg-transparent text-xs font-medium text-slate-800 focus:outline-none py-0.5 cursor-pointer"
               >
                 <option value="ALL">Todos (Contínuo/Escopo)</option>
                 <option value="CONTINUO">Contínuo</option>
@@ -289,12 +289,12 @@ export default async function ContratosPage({ searchParams }: ContratosPageProps
               </select>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1">
-              <span className="text-[11px] font-sans font-semibold text-slate-500 uppercase">Licitação:</span>
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-sm px-2.5 py-1">
+              <span className="text-xs font-sans font-medium text-slate-500">Licitação:</span>
               <select
                 name="tipo_licitacao"
                 defaultValue={tipoLicitacaoFilter || 'ALL'}
-                className="bg-transparent text-xs text-slate-800 focus:outline-none py-1 cursor-pointer font-mono"
+                className="bg-transparent text-xs font-medium text-slate-800 focus:outline-none py-0.5 cursor-pointer"
               >
                 <option value="ALL">Todas as Modalidades</option>
                 <option value="PREGAO_ELETRONICO">Pregão Eletrônico</option>
@@ -304,12 +304,12 @@ export default async function ContratosPage({ searchParams }: ContratosPageProps
               </select>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1">
-              <span className="text-[11px] font-sans font-semibold text-slate-500 uppercase">Emergencial:</span>
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-sm px-2.5 py-1">
+              <span className="text-xs font-sans font-medium text-slate-500">Emergencial:</span>
               <select
                 name="emergencial"
                 defaultValue={emergencialFilter || 'ALL'}
-                className="bg-transparent text-xs text-slate-800 focus:outline-none py-1 cursor-pointer font-mono"
+                className="bg-transparent text-xs font-medium text-slate-800 focus:outline-none py-0.5 cursor-pointer"
               >
                 <option value="ALL">Todos</option>
                 <option value="SIM">Sim (Art. 75, VIII)</option>
@@ -320,9 +320,9 @@ export default async function ContratosPage({ searchParams }: ContratosPageProps
             {(tipoContratoFilter || tipoLicitacaoFilter || emergencialFilter || tipoFilter || statusFilter || q) && (
               <Link
                 href="/contratos"
-                className="text-[11px] text-sempi-plum hover:underline ml-auto font-mono"
+                className="text-xs text-[#1E3A5F] hover:underline ml-auto font-medium"
               >
-                Limpar Filtros
+                Limpar filtros
               </Link>
             )}
           </div>

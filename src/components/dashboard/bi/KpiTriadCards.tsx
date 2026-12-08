@@ -28,13 +28,13 @@ export function KpiTriadCards() {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
       {/* Card 1: Valor Global Atualizado (com Decomposição Inicial vs Aditivos) */}
-      <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
+      <div className="bg-white border border-slate-200 border-t-2 border-t-[#1E3A5F] rounded-md p-5 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">
+            <span className="text-xs font-sans font-semibold text-slate-600">
               Valor Global Atualizado
             </span>
-            <div className="p-2 bg-slate-100 text-slate-700 rounded-lg">
+            <div className="p-2 bg-[#1E3A5F]/10 text-[#1E3A5F] rounded-md">
               <DollarSign className="w-4 h-4" />
             </div>
           </div>
@@ -57,13 +57,13 @@ export function KpiTriadCards() {
         {/* Sub-métricas: Decomposição Orçamentária */}
         <div className="mt-4 pt-3 border-t border-slate-100 text-xs space-y-1.5">
           <div className="flex items-center justify-between text-slate-600">
-            <span className="text-[11px]">Valor Inicial Original:</span>
+            <span>Valor Inicial Original:</span>
             <span className="font-mono tabular-nums font-medium text-slate-800">
               <MoneyCell value={totaisFiltrados.valor_inicial_total} size="xs" />
             </span>
           </div>
           <div className="flex items-center justify-between text-slate-600">
-            <span className="text-[11px]">Aditivos / Apostilamentos:</span>
+            <span>Aditivos / Apostilamentos:</span>
             <span
               className={`font-mono tabular-nums font-semibold ${
                 valorAditivosApostilamentos >= 0 ? 'text-teal-700' : 'text-sempi-carmine'
@@ -77,13 +77,13 @@ export function KpiTriadCards() {
       </div>
 
       {/* Card 2: Valor Empenhado Líquido (com % Global e Saldo a Empenhar) */}
-      <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
+      <div className="bg-white border border-slate-200 border-t-2 border-t-[#335C67] rounded-md p-5 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-teal-800">
+            <span className="text-xs font-sans font-semibold text-[#335C67]">
               Empenhado Líquido
             </span>
-            <div className="p-2 bg-teal-50 text-teal-700 rounded-lg">
+            <div className="p-2 bg-[#335C67]/10 text-[#335C67] rounded-md">
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
@@ -114,25 +114,25 @@ export function KpiTriadCards() {
         {/* Sub-métrica: Saldo Contratual a Empenhar */}
         <div className="mt-4 pt-3 border-t border-slate-100 text-xs">
           <div className="flex items-center justify-between text-slate-600">
-            <span className="text-[11px]">Saldo a Empenhar:</span>
+            <span>Saldo a Empenhar:</span>
             <span className="font-mono tabular-nums font-semibold text-slate-800">
               <MoneyCell value={totaisFiltrados.saldo_a_empenhar_total} size="xs" />
             </span>
           </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">
+          <div className="text-[11px] text-slate-500 mt-0.5">
             Margem restante para emissão de novas NEs
           </div>
         </div>
       </div>
 
       {/* Card 3: Valor Liquidado Real (com % Empenhado e Saldo a Liquidar / Passivo RP) */}
-      <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
+      <div className="bg-white border border-slate-200 border-t-2 border-t-emerald-600 rounded-md p-5 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-sempi-plum">
+            <span className="text-xs font-sans font-semibold text-emerald-800">
               Liquidado Real (NFs)
             </span>
-            <div className="p-2 bg-sempi-plum/10 text-sempi-plum rounded-lg">
+            <div className="p-2 bg-emerald-50 text-emerald-700 rounded-md">
               <Receipt className="w-4 h-4" />
             </div>
           </div>
@@ -163,25 +163,25 @@ export function KpiTriadCards() {
         {/* Sub-métrica: Saldo a Liquidar / Passivo de Restos a Pagar */}
         <div className="mt-4 pt-3 border-t border-slate-100 text-xs">
           <div className="flex items-center justify-between text-slate-600">
-            <span className="text-[11px]">Saldo a Liquidar (Passivo):</span>
+            <span>Saldo a Liquidar (Passivo):</span>
             <span className="font-mono tabular-nums font-semibold text-slate-800">
               <MoneyCell value={totaisFiltrados.saldo_a_liquidar_total} size="xs" />
             </span>
           </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">
+          <div className="text-[11px] text-slate-500 mt-0.5">
             Compromissos empenhados pendentes de atesto fiscal
           </div>
         </div>
       </div>
 
       {/* Card 4: Radar de Vigência & Conformidade (Contratos Ativos + Alertas Interativos) */}
-      <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
+      <div className="bg-white border border-slate-200 border-t-2 border-t-amber-500 rounded-md p-5 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">
-              Vigência & Conformidade
+            <span className="text-xs font-sans font-semibold text-slate-600">
+              Vigência e Fiscalização
             </span>
-            <div className="p-2 bg-amber-50 text-amber-700 rounded-lg">
+            <div className="p-2 bg-amber-50 text-amber-700 rounded-md">
               <ShieldAlert className="w-4 h-4" />
             </div>
           </div>

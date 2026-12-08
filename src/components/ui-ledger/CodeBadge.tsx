@@ -32,13 +32,13 @@ export function CodeBadge({ value, label, className, copyable = true }: CodeBadg
       onClick={handleCopy}
       title={copyable ? `Clique para copiar: ${value}` : value}
       className={cn(
-        'group inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100/80 hover:bg-slate-200/80 border border-slate-200 text-slate-800 rounded-md transition-all duration-150',
-        copyable && 'hover:border-sempi-plum/40 hover:text-sempi-plum active:scale-95 cursor-pointer',
+        'group inline-flex items-center gap-1.5 px-2 py-0.5 bg-slate-50 hover:bg-white border border-slate-200 text-slate-800 rounded-sm transition-all duration-150',
+        copyable && 'hover:border-[#1E3A5F]/40 hover:text-[#1E3A5F] active:scale-95 cursor-pointer',
         className
       )}
     >
       {label && (
-        <span className="text-[10px] font-sans font-semibold uppercase tracking-wider text-slate-500 select-none">
+        <span className="text-[11px] font-sans font-medium text-slate-500 select-none">
           {label}:
         </span>
       )}

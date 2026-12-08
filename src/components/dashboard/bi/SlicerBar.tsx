@@ -162,10 +162,10 @@ export function SlicerBar() {
   }, [dataset.contratos]);
 
   return (
-    <div className="bg-white border border-slate-200/80 rounded-xl p-4 shadow-xs space-y-3.5">
+    <div className="bg-white border border-slate-200 rounded-md p-4 shadow-xs space-y-3">
       {/* Linha 1: Controles de Segmentação Rápida */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-        {/* Barra de Busca Omnibox */}
+        {/* Barra de Busca */}
         <div className="relative flex-1 min-w-[260px]">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
             <Search className="w-4 h-4" />
@@ -174,8 +174,8 @@ export function SlicerBar() {
             type="text"
             value={filters.search}
             onChange={(e) => setFilter('search', e.target.value)}
-            placeholder="Filtrar por SEI, SIGA, Razão Social, CNPJ ou Nº Contrato..."
-            className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-sempi-plum/20 focus:border-sempi-plum transition-all font-sans"
+            placeholder="Buscar por SEI, Chave SIGA, Empresa, CNPJ ou Nº do Contrato..."
+            className="w-full pl-9 pr-8 py-2 text-sm bg-slate-50 border border-slate-200 rounded-md text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#1E3A5F]/20 focus:border-[#1E3A5F] transition-all font-sans"
           />
           {filters.search && (
             <button

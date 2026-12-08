@@ -20,21 +20,21 @@ export function HairlineCard({
   return (
     <div
       className={cn(
-        'bg-white border border-ledger-border shadow-xs rounded-xl overflow-hidden transition-shadow duration-150',
+        'bg-white border border-slate-200 shadow-xs rounded-md overflow-hidden transition-shadow duration-150',
         className
       )}
       {...props}
     >
       {(title || action || subtitle) && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-ledger-border bg-slate-50/60">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50/70">
           <div>
             {title && (
-              <h3 className="text-xs font-bold uppercase tracking-wider text-ledger-text font-sans">
+              <h3 className="text-sm font-semibold text-slate-900 font-sans">
                 {title}
               </h3>
             )}
             {subtitle && (
-              <p className="text-[11px] text-ledger-muted font-normal mt-0.5">
+              <p className="text-xs text-slate-500 font-normal mt-0.5">
                 {subtitle}
               </p>
             )}

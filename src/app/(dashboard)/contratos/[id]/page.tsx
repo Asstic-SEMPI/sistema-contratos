@@ -199,25 +199,16 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
         <div className="flex items-center gap-2 flex-wrap">
           {canEdit && <EditarContratoDrawer contrato={contrato} />}
           {profile && ['ADMIN', 'GESTOR_CONTRATOS'].includes(profile.role) && (
-            <CapturaDocumentoDrawer contrato={contrato} />
-          )}
-          <StatusBadge tipoFormalizacao={contrato.tipo_formalizacao} />
-          <StatusBadge status={contrato.status} diasRestantes={diasRestantes} />
-          <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
-            contrato.tipo_contrato === 'CONTINUO'
-              ? 'bg-blue-50 text-blue-700 border-blue-200'
-              : 'bg-purple-50 text-purple-700 border-purple-200'
-          }`}>
-            {formatTipoContrato(contrato.tipo_contrato)}
-          </span>
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
-            {formatTipoLicitacao(contrato.tipo_licitacao)}
-          </span>
-          {contrato.emergencial && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-50 text-rose-700 border border-rose-200 shadow-xs">
-              <AlertTriangle className="w-3 h-3 text-rose-600" />
-              <span>EMERGENCIAL</span>
-            </span>
+            <>
+              <CapturaDocumentoDrawer
+                contrato={contrato}
+                defaultSource="doerj"
+                autoSearchDoerj
+                buttonLabel="Consultar DOERJ"
+                variant="navy"
+              />
+              <CapturaDocumentoDrawer contrato={contrato} />
+            </>
           )}
         </div>
       </div>
@@ -264,24 +255,43 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
         </div>
       )}
 
-      {/* Cabeçalho Executivo do Dossiê Contemporâneo */}
-      <div className="bg-white border border-slate-200/80 rounded-xl p-5 sm:p-6 shadow-xs space-y-5">
+      {/* Cabeçalho Executivo do Dossiê */}
+      <div className="bg-white border border-slate-200 rounded-md p-5 sm:p-6 shadow-xs space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
-          <div className="space-y-2 max-w-3xl">
+          <div className="space-y-2.5 max-w-3xl">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-bold">
-                Instrumento Contratual
+              <span className="text-base sm:text-lg font-serif font-bold text-[#1E3A5F]">
+                {contrato.numero_contrato
+                  ? `Contrato nº ${contrato.numero_contrato}`
+                  : 'Nota de Empenho Substitutiva (Art. 95)'}
               </span>
-              <span className="text-base sm:text-lg font-serif font-bold text-sempi-plum">
-                {contrato.numero_contrato || 'Nota de Empenho Substitutiva (Art. 95)'}
+              <StatusBadge tipoFormalizacao={contrato.tipo_formalizacao} />
+              <StatusBadge status={contrato.status} diasRestantes={diasRestantes} />
+              <span
+                className={`inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium border ${
+                  contrato.tipo_contrato === 'CONTINUO'
+                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                    : 'bg-purple-50 text-purple-700 border-purple-200'
+                }`}
+              >
+                {formatTipoContrato(contrato.tipo_contrato)}
               </span>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                {formatTipoLicitacao(contrato.tipo_licitacao)}
+              </span>
+              {contrato.emergencial && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                  <AlertTriangle className="w-3 h-3 text-rose-600" />
+                  <span>Emergencial</span>
+                </span>
+              )}
             </div>
 
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-serif font-bold text-slate-900 tracking-tight">
               {contrato.contratada_razao_social}
             </h1>
 
-            <div className="flex items-center gap-2 flex-wrap pt-1">
+            <div className="flex items-center gap-2 flex-wrap pt-0.5">
               <CodeBadge value={contrato.processo_sei} label="SEI-RJ" />
               <CodeBadge value={contrato.chave_siga_contrato} label="Chave SIGA" />
               <CodeBadge value={formatCNPJ(contrato.contratada_cnpj)} label="CNPJ" />
@@ -296,13 +306,13 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
 
           {/* Cards de Resumo Financeiro no Cabeçalho */}
           <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
-            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl min-w-[220px]">
-              <div className="text-[11px] font-mono uppercase text-slate-500 font-semibold mb-1">
+            <div className="p-4 bg-slate-50 border border-slate-200 border-t-2 border-t-[#1E3A5F] rounded-md min-w-[230px]">
+              <div className="text-xs font-sans font-semibold text-slate-600 mb-1">
                 Valor Atualizado (Total)
               </div>
               <MoneyCell value={contrato.valor_atualizado} size="lg" />
-              <div className="text-[11px] font-mono text-slate-400 mt-1">
-                Início: {formatDate(contrato.data_vigencia_inicio_original)}
+              <div className="text-xs font-mono tabular-nums text-slate-500 mt-1">
+                Inicial: <MoneyCell value={contrato.valor_inicial} size="xs" />
               </div>
             </div>
 
@@ -346,67 +356,96 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
         </div>
 
         {/* Objeto */}
-        <div className="border-t border-slate-100 pt-4">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-bold mb-1">
-            Objeto do Instrumento:
+        <div className="bg-slate-50 border border-slate-200 rounded-md p-3.5">
+          <div className="text-xs font-sans font-semibold text-slate-600 mb-1">
+            Objeto do Contrato
           </div>
-          <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-sans">
+          <p className="text-sm text-slate-800 leading-relaxed font-sans">
             {contrato.objeto}
           </p>
         </div>
 
         {/* Grade de Vigência e Execução */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-4 text-xs font-mono border-t border-slate-100">
-          <div className="p-3 bg-slate-50/70 rounded-lg border border-slate-100">
-            <span className="text-[10px] text-slate-400 block uppercase font-bold">1) Tipo Contrato:</span>
-            <span className="font-bold text-slate-800 text-xs sm:text-sm">{formatTipoContrato(contrato.tipo_contrato)}</span>
-          </div>
-          <div className="p-3 bg-slate-50/70 rounded-lg border border-slate-100">
-            <span className="text-[10px] text-slate-400 block uppercase font-bold">2) Licitação:</span>
-            <span className="font-semibold text-slate-800 text-xs sm:text-sm truncate block" title={formatTipoLicitacao(contrato.tipo_licitacao)}>
-              {formatTipoLicitacao(contrato.tipo_licitacao)}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="p-3 bg-white rounded-md border border-slate-200">
+            <span className="text-xs text-slate-500 block font-medium">Vigência Inicial</span>
+            <span className="font-mono tabular-nums font-semibold text-slate-900 text-sm mt-0.5 block">
+              {formatDate(contrato.data_vigencia_inicio_original)}
             </span>
           </div>
-          <div className="p-3 bg-slate-50/70 rounded-lg border border-slate-100">
-            <span className="text-[10px] text-slate-400 block uppercase font-bold">3) Emergencial:</span>
-            <span className={`font-bold text-xs sm:text-sm ${contrato.emergencial ? 'text-rose-700' : 'text-slate-600'}`}>
-              {contrato.emergencial ? 'Sim (Art. 75, VIII)' : 'Não'}
+          <div className="p-3 bg-white rounded-md border border-slate-200">
+            <span className="text-xs text-slate-500 block font-medium">Vigência Atual</span>
+            <span className="font-mono tabular-nums font-semibold text-[#1E3A5F] text-sm mt-0.5 block">
+              {formatDate(contrato.data_vigencia_fim_atual)}
             </span>
           </div>
-          <div className="p-3 bg-slate-50/70 rounded-lg border border-slate-100">
-            <span className="text-[10px] text-slate-400 block uppercase font-bold">Vigência Início:</span>
-            <span className="font-semibold text-slate-800 text-xs sm:text-sm">{formatDate(contrato.data_vigencia_inicio_original)}</span>
+          <div className="p-3 bg-white rounded-md border border-slate-200">
+            <span className="text-xs text-slate-500 block font-medium">Total Empenhado</span>
+            <div className="mt-0.5">
+              <MoneyCell value={totalEmpenhadoLiquido} size="sm" />
+            </div>
           </div>
-          <div className="p-3 bg-slate-50/70 rounded-lg border border-slate-100">
-            <span className="text-[10px] text-slate-400 block uppercase font-bold">Vigência Fim Atual:</span>
-            <span className="font-semibold text-sempi-plum text-xs sm:text-sm">{formatDate(contrato.data_vigencia_fim_atual)}</span>
-          </div>
-          <div className="p-3 bg-slate-50/70 rounded-lg border border-slate-100">
-            <span className="text-[10px] text-slate-400 block uppercase font-bold">Total Empenhado:</span>
-            <MoneyCell value={totalEmpenhadoLiquido} size="sm" />
+          <div className="p-3 bg-white rounded-md border border-slate-200">
+            <span className="text-xs text-slate-500 block font-medium">Regime de Execução</span>
+            <span className="font-semibold text-slate-900 text-sm mt-0.5 block">
+              {formatTipoContrato(contrato.tipo_contrato)}
+              {contrato.emergencial ? ' · Emergencial' : ''}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Régua Temporal (Vigência x Chave SIGA / SIAFE-Rio) */}
-      <ReguaTemporalVigencia
-        vigenciaInicioOriginal={contrato.data_vigencia_inicio_original}
-        vigenciaFimOriginal={contrato.data_vigencia_fim_original}
-        vigenciaFimAtual={contrato.data_vigencia_fim_atual}
-        aditivosPrazo={alteracoes}
-        empenhos={empenhos}
-      />
+      {/* Navegação Rápida por Seções */}
+      <nav className="bg-white border border-slate-200 rounded-md px-3 py-2 flex flex-wrap items-center gap-2 text-xs font-medium">
+        <span className="text-slate-400 px-1.5">Ir para:</span>
+        <a
+          href="#vigencia"
+          className="px-2.5 py-1 rounded-sm text-slate-700 hover:bg-slate-100 hover:text-[#1E3A5F] transition-colors"
+        >
+          Vigência e Evolução
+        </a>
+        <a
+          href="#aditivos"
+          className="px-2.5 py-1 rounded-sm text-slate-700 hover:bg-slate-100 hover:text-[#1E3A5F] transition-colors"
+        >
+          Aditivos e Apostilamentos ({alteracoes.length})
+        </a>
+        <a
+          href="#financeiro"
+          className="px-2.5 py-1 rounded-sm text-slate-700 hover:bg-slate-100 hover:text-[#1E3A5F] transition-colors"
+        >
+          Empenhos e Liquidações ({empenhos.length})
+        </a>
+        <a
+          href="#fiscais"
+          className="px-2.5 py-1 rounded-sm text-slate-700 hover:bg-slate-100 hover:text-[#1E3A5F] transition-colors"
+        >
+          Comissão de Fiscalização ({fiscais.length})
+        </a>
+      </nav>
 
-      {/* Régua de Evolução Financeira do Valor ao Longo dos Termos */}
-      <ReguaEvolucaoValor
-        valorInicial={contrato.valor_inicial}
-        valorAtualizado={contrato.valor_atualizado}
-        tipoContrato={contrato.tipo_contrato}
-        alteracoes={alteracoes}
-      />
+      {/* Régua Temporal (Vigência x Chave SIGA / SIAFE-Rio) */}
+      <div id="vigencia" className="scroll-mt-20 space-y-6">
+        <ReguaTemporalVigencia
+          vigenciaInicioOriginal={contrato.data_vigencia_inicio_original}
+          vigenciaFimOriginal={contrato.data_vigencia_fim_original}
+          vigenciaFimAtual={contrato.data_vigencia_fim_atual}
+          aditivosPrazo={alteracoes}
+          empenhos={empenhos}
+        />
+
+        {/* Régua de Evolução Financeira do Valor ao Longo dos Termos */}
+        <ReguaEvolucaoValor
+          valorInicial={contrato.valor_inicial}
+          valorAtualizado={contrato.valor_atualizado}
+          tipoContrato={contrato.tipo_contrato}
+          alteracoes={alteracoes}
+        />
+      </div>
 
       {/* Seção 1: Alterações Contratuais (Aditivos e Apostilamentos) */}
-      <HairlineCard
+      <div id="aditivos" className="scroll-mt-20">
+        <HairlineCard
         title={`Alterações Contratuais (${alteracoes.length})`}
         subtitle="Termos aditivos de prazo, valor, mistos e apostilamentos"
         action={
@@ -494,8 +533,10 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
           </table>
         </div>
       </HairlineCard>
+      </div>
 
       {/* Seção 2: Execução Orçamentária e Financeira (SIAFE-Rio) */}
+      <div id="financeiro" className="scroll-mt-20">
       <HairlineCard
         title={`Notas de Empenho SIAFE-Rio & Execução Financeira (${empenhos.length})`}
         subtitle="Empenhos originais, eventos de reforço/anulação e notas fiscais liquidadas"
@@ -520,9 +561,10 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
           />
         </div>
       </HairlineCard>
+      </div>
 
       {/* Seção 3: Comissão de Fiscalização & Portarias DOERJ */}
-      <div id="fiscais">
+      <div id="fiscais" className="scroll-mt-20">
         <HairlineCard
           title={`Comissão de Fiscalização e Gestão (${fiscais.length})`}
           subtitle="Servidores designados por Portaria publicada no Diário Oficial (DOERJ)"

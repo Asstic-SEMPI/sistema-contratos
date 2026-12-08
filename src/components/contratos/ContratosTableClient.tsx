@@ -104,121 +104,125 @@ export function ContratosTableClient({ contratos, currentUserRole }: ContratosTa
         />
       </div>
 
-      <div className="table-responsive-container bg-white border border-slate-200/80 rounded-xl shadow-xs overflow-hidden">
-        <table className="w-full text-left border-collapse text-xs min-w-[1100px]">
+      <div className="table-responsive-container bg-white border border-slate-200 rounded-md shadow-xs overflow-hidden">
+        <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-slate-200/80 bg-slate-50 text-[11px] font-mono uppercase text-slate-500 tracking-wider">
-              <th className="p-3.5 pl-5">Instrumento</th>
-              <th className="p-3.5">Processo SEI</th>
-              <th className="p-3.5">Chave SIGA</th>
-              <th className="p-3.5">Contratada</th>
-              <th className="p-3.5 text-center">Tipo Contrato</th>
-              <th className="p-3.5">Licitação</th>
-              <th className="p-3.5 text-center">Emergencial</th>
-              <th className="p-3.5">Vigência Fim</th>
-              <th className="p-3.5 text-right">Valor Atualizado</th>
-              <th className="p-3.5 text-center">Status</th>
-              <th className="p-3.5 pr-5 text-right">Ação</th>
+            <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-sans font-semibold text-slate-600">
+              <th className="py-3 px-4 pl-5">Contrato e Empresa</th>
+              <th className="py-3 px-4">Códigos (SEI / SIGA)</th>
+              <th className="py-3 px-4">Vigência Atual</th>
+              <th className="py-3 px-4 text-right">Valor Atualizado</th>
+              <th className="py-3 px-4">Situação</th>
+              <th className="py-3 px-4 pr-5 text-right">Ação</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {paginatedContratos.length > 0 ? (
               paginatedContratos.map((contrato) => {
                 const diasRestantes = getDiasAteVencimento(contrato.data_vigencia_fim_atual);
+                const temValorAlterado =
+                  Number(contrato.valor_atualizado) !== Number(contrato.valor_inicial) &&
+                  Number(contrato.valor_inicial) > 0;
+
+                const diasClass =
+                  diasRestantes <= 0
+                    ? 'bg-red-50 text-red-700 border-red-200'
+                    : diasRestantes <= 60
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-200';
 
                 return (
-                  <tr key={contrato.id} className="hover:bg-slate-50/70 transition-colors">
-                    {/* Instrumento */}
-                    <td className="p-3.5 pl-5 font-medium">
-                      <div className="flex items-center gap-2">
-                        <StatusBadge tipoFormalizacao={contrato.tipo_formalizacao} />
-                        <span className="font-mono font-bold text-slate-900">
-                          {contrato.numero_contrato || 'Sem Nº Formal'}
+                  <tr key={contrato.id} className="hover:bg-slate-50/80 transition-colors">
+                    {/* Coluna 1: Contrato, Empresa e Objeto */}
+                    <td className="py-3.5 px-4 pl-5 max-w-[340px]">
+                      <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                        <span className="font-mono font-bold text-[13px] text-[#1E3A5F]">
+                          {contrato.numero_contrato || 'Empenho Art. 95'}
                         </span>
+                        {contrato.tipo_formalizacao === 'NOTA_EMPENHO_FORCA_CONTRATO' && (
+                          <StatusBadge tipoFormalizacao={contrato.tipo_formalizacao} />
+                        )}
+                        <span
+                          className={`inline-block px-1.5 py-0.5 rounded-sm text-[10px] font-medium ${
+                            contrato.tipo_contrato === 'CONTINUO'
+                              ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                              : 'bg-purple-50 text-purple-700 border border-purple-200'
+                          }`}
+                        >
+                          {formatTipoContrato(contrato.tipo_contrato)}
+                        </span>
+                        {contrato.emergencial && (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-red-100 text-red-800 rounded-sm text-[10px] font-bold border border-red-200">
+                            <AlertTriangle className="w-3 h-3 text-red-600" />
+                            <span>Emergencial</span>
+                          </span>
+                        )}
                       </div>
-                    </td>
-
-                    {/* Processo SEI */}
-                    <td className="p-3.5">
-                      <CodeBadge value={contrato.processo_sei} />
-                    </td>
-
-                    {/* Chave SIGA */}
-                    <td className="p-3.5">
-                      {contrato.chave_siga_contrato ? (
-                        <CodeBadge value={contrato.chave_siga_contrato} />
-                      ) : (
-                        <span className="text-slate-400 font-mono text-[11px]">—</span>
-                      )}
-                    </td>
-
-                    {/* Contratada */}
-                    <td className="p-3.5 max-w-[200px]">
-                      <div className="font-medium text-slate-900 truncate" title={contrato.contratada_razao_social}>
+                      <div
+                        className="font-semibold text-[13px] text-slate-900 truncate"
+                        title={contrato.contratada_razao_social}
+                      >
                         {contrato.contratada_razao_social}
                       </div>
-                      <div className="text-[11px] font-mono text-slate-400">
-                        {formatCNPJ(contrato.contratada_cnpj)}
+                      <div
+                        className="text-xs text-slate-500 line-clamp-1 mt-0.5"
+                        title={contrato.objeto}
+                      >
+                        {contrato.objeto}
                       </div>
                     </td>
 
-                    {/* Tipo Contrato: Contínuo / Escopo */}
-                    <td className="p-3.5 text-center font-mono">
+                    {/* Coluna 2: Códigos (SEI / SIGA) */}
+                    <td className="py-3.5 px-4">
+                      <div className="flex flex-col items-start gap-1">
+                        <CodeBadge value={contrato.processo_sei} label="SEI" />
+                        {contrato.chave_siga_contrato && (
+                          <CodeBadge value={contrato.chave_siga_contrato} label="SIGA" />
+                        )}
+                      </div>
+                    </td>
+
+                    {/* Coluna 3: Vigência Atual */}
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <div className="font-mono tabular-nums text-[13px] font-semibold text-slate-800">
+                        {formatDate(contrato.data_vigencia_fim_atual)}
+                      </div>
                       <span
-                        className={`inline-block px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider ${
-                          contrato.tipo_contrato === 'CONTINUO'
-                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                            : 'bg-purple-50 text-purple-700 border border-purple-200'
-                        }`}
+                        className={`inline-block mt-1 px-2 py-0.5 rounded-sm text-[11px] font-mono tabular-nums font-medium border ${diasClass}`}
                       >
-                        {formatTipoContrato(contrato.tipo_contrato)}
+                        {diasRestantes > 0 ? `${diasRestantes} dias restantes` : 'Vencido'}
                       </span>
                     </td>
 
-                    {/* Licitação */}
-                    <td className="p-3.5">
-                      <span className="font-medium text-slate-700 text-xs">
-                        {formatTipoLicitacao(contrato.tipo_licitacao)}
-                      </span>
-                    </td>
-
-                    {/* Emergencial */}
-                    <td className="p-3.5 text-center">
-                      {contrato.emergencial ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-800 rounded-sm text-[10px] font-bold font-mono border border-red-200">
-                          <AlertTriangle className="w-3 h-3 text-red-600" />
-                          <span>SIM</span>
-                        </span>
-                      ) : (
-                        <span className="text-slate-400 font-mono text-[11px]">NÃO</span>
+                    {/* Coluna 4: Valor Atualizado */}
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <div className="font-mono tabular-nums font-semibold text-slate-900">
+                        <MoneyCell value={contrato.valor_atualizado} />
+                      </div>
+                      {temValorAlterado && (
+                        <div className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
+                          Inicial: <MoneyCell value={contrato.valor_inicial} size="xs" />
+                        </div>
                       )}
                     </td>
 
-                    {/* Vigência Fim */}
-                    <td className="p-3.5 font-mono">
-                      <div className="text-slate-800">{formatDate(contrato.data_vigencia_fim_atual)}</div>
-                      <div className="text-[10px] text-slate-400">
-                        {diasRestantes > 0 ? `${diasRestantes} dias restantes` : 'Vencido'}
+                    {/* Coluna 5: Situação & Modalidade */}
+                    <td className="py-3.5 px-4">
+                      <div className="flex flex-col items-start gap-1">
+                        <StatusBadge status={contrato.status} />
+                        <span className="text-[11px] text-slate-500">
+                          {formatTipoLicitacao(contrato.tipo_licitacao)}
+                        </span>
                       </div>
                     </td>
 
-                    {/* Valor Atualizado */}
-                    <td className="p-3.5 text-right font-mono tabular-nums font-semibold">
-                      <MoneyCell value={contrato.valor_atualizado} />
-                    </td>
-
-                    {/* Status */}
-                    <td className="p-3.5 text-center">
-                      <StatusBadge status={contrato.status} />
-                    </td>
-
-                    {/* Ação */}
-                    <td className="p-3.5 pr-5 text-right">
+                    {/* Coluna 6: Ação */}
+                    <td className="py-3.5 px-4 pr-5 text-right whitespace-nowrap">
                       <Link
                         href={`/contratos/${contrato.id}`}
-                        className="inline-flex items-center gap-1 text-xs text-sempi-plum hover:text-sempi-plum-hover font-semibold px-2.5 py-1 rounded-md hover:bg-sempi-plum/5 transition-colors"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-sm bg-[#1E3A5F]/5 text-[#1E3A5F] hover:bg-[#1E3A5F] hover:text-white border border-[#1E3A5F]/20 transition-colors"
                       >
-                        <span>Dossiê</span>
+                        <span>Abrir Dossiê</span>
                         <ArrowUpRight className="w-3.5 h-3.5" />
                       </Link>
                     </td>
@@ -227,7 +231,7 @@ export function ContratosTableClient({ contratos, currentUserRole }: ContratosTa
               })
             ) : (
               <tr>
-                <td colSpan={11} className="p-8 text-center text-slate-400 font-mono text-xs">
+                <td colSpan={6} className="p-8 text-center text-slate-500 text-sm">
                   Nenhum contrato encontrado para os parâmetros selecionados.
                 </td>
               </tr>

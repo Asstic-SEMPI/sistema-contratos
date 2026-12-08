@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Sparkles,
@@ -12,9 +12,17 @@ import {
   FileEdit,
   ChevronDown,
   ChevronUp,
+  Search,
+  BookOpen,
+  Info,
+  ExternalLink,
 } from 'lucide-react';
 import { FileDropzone } from './FileDropzone';
 import { extrairDocumentoAction } from '@/actions/captura-documento.actions';
+import {
+  buscarDoerjPorSeiAction,
+  carregarMateriaDoerjAction,
+} from '@/actions/doerj.actions';
 import { createAlteracaoAction } from '@/actions/alteracoes.actions';
 import { designarFiscalAction } from '@/actions/fiscais.actions';
 import { createContratoAction, updateContratoAction } from '@/actions/contratos.actions';
@@ -22,8 +30,12 @@ import {
   calcularConsumoTeto,
   calcularValorDiferencaTermo,
 } from '@/lib/contratos/aditivo-calc';
-import { formatCurrency, formatPercent } from '@/lib/utils';
-import type { DocumentoSugestoes } from '@/lib/import/types';
+import { formatCurrency, formatDate, formatPercent } from '@/lib/utils';
+import type {
+  DocumentoSugestoes,
+  DoerjRegistroEnriquecido,
+  DoerjTabela,
+} from '@/lib/import/types';
 import type {
   FuncaoFiscal,
   StatusInstrumento,
@@ -59,6 +71,8 @@ export interface ContratoResumoCaptura {
 interface CapturaDocumentoPanelProps {
   contratoAtual?: ContratoResumoCaptura | null;
   contratosDisponiveis?: ContratoResumoCaptura[];
+  defaultSource?: 'doerj' | 'arquivo';
+  autoSearchDoerj?: boolean;
   onSaved?: () => void;
 }
 
@@ -79,6 +93,8 @@ interface FiscalEditRow {
 export function CapturaDocumentoPanel({
   contratoAtual,
   contratosDisponiveis = [],
+  defaultSource = 'doerj',
+  autoSearchDoerj = false,
   onSaved,
 }: CapturaDocumentoPanelProps) {
   const router = useRouter();
@@ -103,7 +119,30 @@ export function CapturaDocumentoPanel({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [isExtracting, startExtract] = useTransition();
+  const [isSearchingDoerj, startSearchDoerj] = useTransition();
   const [isSaving, startSave] = useTransition();
+
+  // Estado da busca DOERJ por Processo SEI / Contrato / Termo Livre
+  const [sourceMode, setSourceMode] = useState<'doerj' | 'arquivo'>(defaultSource);
+  const [doerjSeiQuery, setDoerjSeiQuery] = useState(contratoAtual?.processo_sei ?? '');
+  const [doerjContratoQuery, setDoerjContratoQuery] = useState(
+    contratoAtual?.numero_contrato ?? ''
+  );
+  const [doerjTermoQuery, setDoerjTermoQuery] = useState('');
+  const [doerjTabelaFilter, setDoerjTabelaFilter] = useState<DoerjTabela | 'TODAS'>('TODAS');
+  const [doerjResultados, setDoerjResultados] = useState<DoerjRegistroEnriquecido[]>([]);
+  const [doerjContagem, setDoerjContagem] = useState<{
+    extrato_instrumento_contratual: number;
+    extrato_termo_aditivo: number;
+    extrato_termo: number;
+  } | null>(null);
+  const [doerjBuscou, setDoerjBuscou] = useState(false);
+  const [doerjAviso, setDoerjAviso] = useState<string | null>(null);
+  const [doerjExpandedKey, setDoerjExpandedKey] = useState<string | null>(null);
+  const [doerjLoadedKey, setDoerjLoadedKey] = useState<string | null>(null);
+  const [loadingDoerjKey, setLoadingDoerjKey] = useState<string | null>(null);
+  const autoSearchedRef = useRef(false);
+  const formRef = useRef<HTMLDivElement | null>(null);
 
   // Estado da aba Alteração Contratual
   const [altProcedimento, setAltProcedimento] = useState('');
@@ -174,6 +213,14 @@ export function CapturaDocumentoPanel({
     setSelectedContratoId(newId);
     const found = contratosDisponiveis.find((c) => c.id === newId) ?? null;
     if (found) {
+      setDoerjSeiQuery(found.processo_sei);
+      setDoerjContratoQuery(found.numero_contrato ?? '');
+      setDoerjTermoQuery('');
+      setDoerjResultados([]);
+      setDoerjContagem(null);
+      setDoerjBuscou(false);
+      setDoerjAviso(null);
+      setDoerjLoadedKey(null);
       setCtTipoFormalizacao(found.tipo_formalizacao);
       setCtNumero(found.numero_contrato ?? '');
       setCtProcessoSei(found.processo_sei);
@@ -188,7 +235,231 @@ export function CapturaDocumentoPanel({
       if (found.tipo_formalizacao === 'NOTA_EMPENHO_FORCA_CONTRATO') {
         setAltTipo('APOSTILAMENTO');
       }
+    } else {
+      setDoerjSeiQuery('');
+      setDoerjContratoQuery('');
     }
+  };
+
+  const aplicarSugestoes = (
+    sug: DocumentoSugestoes,
+    textoFonte: string,
+    avisosFonte: string[],
+    origemLabel?: string
+  ) => {
+    setTextoExtraido(textoFonte);
+    setAvisosExtracao(avisosFonte);
+    setEvidencias(sug.evidencias);
+    setActiveTab(sug.tipoDetectado);
+
+    let preenchidos = 0;
+
+    // Preenche Alteração
+    if (sug.alteracao.procedimento) {
+      setAltProcedimento(sug.alteracao.procedimento);
+      preenchidos++;
+    }
+    if (sug.alteracao.processo_sei) {
+      setAltProcessoSei(sug.alteracao.processo_sei);
+      preenchidos++;
+    }
+    if (sug.alteracao.tipo) {
+      setAltTipo(isArt95 ? 'APOSTILAMENTO' : sug.alteracao.tipo);
+      preenchidos++;
+    }
+    if (sug.alteracao.valor_diferenca !== undefined) {
+      setAltAcrescimo(sug.alteracao.valor_diferenca);
+      preenchidos++;
+    }
+    if (sug.alteracao.data_assinatura) {
+      setAltDataAssinatura(sug.alteracao.data_assinatura);
+      preenchidos++;
+    }
+    if (sug.alteracao.vigencia_termo_inicio) {
+      setAltVigInicio(sug.alteracao.vigencia_termo_inicio);
+      preenchidos++;
+    }
+    if (sug.alteracao.vigencia_termo_fim) {
+      setAltVigFim(sug.alteracao.vigencia_termo_fim);
+      preenchidos++;
+    }
+    if (sug.alteracao.publicacao_doerj_data) {
+      setAltDoerjData(sug.alteracao.publicacao_doerj_data);
+      preenchidos++;
+    }
+    if (sug.alteracao.publicacao_doerj_pagina) {
+      setAltDoerjPagina(sug.alteracao.publicacao_doerj_pagina);
+      preenchidos++;
+    }
+    if (sug.alteracao.justificativa_resumo) {
+      setAltJustificativa(sug.alteracao.justificativa_resumo);
+      preenchidos++;
+    }
+
+    // Preenche Fiscais
+    const hoje = new Date().toISOString().split('T')[0];
+    setFiscaisRows(
+      sug.fiscais.map((f) => ({
+        incluir: true,
+        nome: f.nome,
+        id_funcional: f.id_funcional,
+        funcao: f.funcao,
+        portaria_designacao: f.portaria_designacao || '',
+        data_publicacao_doerj: f.data_publicacao_doerj || hoje,
+        data_inicio: f.data_inicio || hoje,
+      }))
+    );
+    if (sug.fiscais.length > 0) preenchidos++;
+
+    // Preenche Contrato (sobrescreve apenas se vazio ou se for placeholder da carga simplificada)
+    const isCnpjPlaceholder = !ctCnpj || /^0+$/.test(ctCnpj.replace(/\D/g, ''));
+    const isObjetoPlaceholder =
+      !ctObjeto || /a\s+complementar|sem\s+objeto|objeto\s+nao\s+informado/i.test(ctObjeto);
+    const isVigPlaceholder =
+      !ctVigInicio ||
+      !ctVigFim ||
+      (ctVigInicio === '2026-01-01' && ctVigFim === '2026-12-31');
+
+    if (sug.contrato.numero_contrato && (!ctNumero || !contratoSelecionado)) {
+      setCtNumero(sug.contrato.numero_contrato);
+      preenchidos++;
+    }
+    if (sug.contrato.processo_sei && (!ctProcessoSei || !contratoSelecionado)) {
+      setCtProcessoSei(sug.contrato.processo_sei);
+      preenchidos++;
+    }
+    if (sug.contrato.contratada_cnpj && (isCnpjPlaceholder || !contratoSelecionado)) {
+      setCtCnpj(sug.contrato.contratada_cnpj);
+      preenchidos++;
+    }
+    if (sug.contrato.contratada_razao_social && (!ctRazao || !contratoSelecionado)) {
+      setCtRazao(sug.contrato.contratada_razao_social);
+      preenchidos++;
+    }
+    if (sug.contrato.objeto && (isObjetoPlaceholder || !contratoSelecionado)) {
+      setCtObjeto(sug.contrato.objeto);
+      preenchidos++;
+    }
+    if (sug.contrato.valor_inicial && (!ctValorInicial || ctValorInicial === 0 || !contratoSelecionado)) {
+      setCtValorInicial(sug.contrato.valor_inicial);
+      preenchidos++;
+    }
+    if (sug.contrato.data_vigencia_inicio_original && (isVigPlaceholder || !contratoSelecionado)) {
+      setCtVigInicio(sug.contrato.data_vigencia_inicio_original);
+      preenchidos++;
+    }
+    if (sug.contrato.data_vigencia_fim_original && (isVigPlaceholder || !contratoSelecionado)) {
+      setCtVigFim(sug.contrato.data_vigencia_fim_original);
+      preenchidos++;
+    }
+    if (sug.contrato.data_publicacao_pncp && (!ctPncp || !contratoSelecionado)) {
+      setCtPncp(sug.contrato.data_publicacao_pncp);
+      preenchidos++;
+    }
+
+    setSuccessMessage(
+      `${preenchidos} campo(s) preenchido(s) automaticamente${origemLabel ? ` (${origemLabel})` : ''}. Revise os valores na aba abaixo antes de salvar.`
+    );
+    setTimeout(() => {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  };
+
+  const runDoerjSearch = (
+    seiValue: string,
+    contratoValue: string,
+    termoValue: string,
+    tabelaFilter: DoerjTabela | 'TODAS'
+  ) => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setDoerjAviso(null);
+
+    startSearchDoerj(async () => {
+      const res = await buscarDoerjPorSeiAction({
+        processoSei: seiValue.trim() || undefined,
+        numeroContrato: contratoValue.trim() || undefined,
+        termoLivre: termoValue.trim() || undefined,
+        tabela: tabelaFilter,
+        contratoId: contratoSelecionado?.id,
+      });
+      setDoerjBuscou(true);
+      if (!res.success) {
+        setDoerjResultados([]);
+        setDoerjContagem(null);
+        setErrorMessage(res.message || 'Erro ao buscar no DOERJ.');
+        return;
+      }
+      setDoerjAviso(res.aviso ?? null);
+      setDoerjResultados(res.registros ?? []);
+      setDoerjContagem(res.contagemPorTabela ?? null);
+    });
+  };
+
+  useEffect(() => {
+    if (
+      autoSearchDoerj &&
+      (contratoAtual?.processo_sei || contratoAtual?.numero_contrato) &&
+      !autoSearchedRef.current
+    ) {
+      autoSearchedRef.current = true;
+      runDoerjSearch(
+        contratoAtual.processo_sei ?? '',
+        contratoAtual.numero_contrato ?? '',
+        '',
+        'TODAS'
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSearchDoerj, contratoAtual?.processo_sei, contratoAtual?.numero_contrato]);
+
+  const handleCarregarDoerj = async (reg: DoerjRegistroEnriquecido) => {
+    const key = `${reg.tabela}:${reg.id_registro}`;
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    let textoFinal = reg.texto;
+    let sugestoesFinais = reg.sugestoes;
+
+    if (reg.view_path && !reg.texto_carregado) {
+      setLoadingDoerjKey(key);
+      try {
+        const res = await carregarMateriaDoerjAction({
+          viewPath: reg.view_path,
+          materiaId: reg.id_registro,
+          tabela: reg.tabela,
+          tipo: reg.tipo,
+          dataPublicacao: reg.data_publicacao,
+          pagina: reg.pagina,
+        });
+        if (!res.success || !res.sugestoes || !res.texto) {
+          setErrorMessage(
+            res.message || 'Não foi possível baixar o texto integral da matéria no IOERJ.'
+          );
+          return;
+        }
+        textoFinal = res.texto;
+        sugestoesFinais = res.sugestoes;
+
+        setDoerjResultados((prev) =>
+          prev.map((item) =>
+            item.tabela === reg.tabela && item.id_registro === reg.id_registro
+              ? {
+                  ...item,
+                  texto: textoFinal,
+                  sugestoes: sugestoesFinais,
+                  texto_carregado: true,
+                }
+              : item
+          )
+        );
+      } finally {
+        setLoadingDoerjKey(null);
+      }
+    }
+
+    setDoerjLoadedKey(key);
+    aplicarSugestoes(sugestoesFinais, textoFinal, [], `DOERJ #${reg.id_registro}`);
   };
 
   const handleExtrair = () => {
@@ -206,69 +477,12 @@ export function CapturaDocumentoPanel({
         return;
       }
 
-      const sug = res.sugestoes;
-      setTextoExtraido(res.textoExtraido ?? '');
-      setAvisosExtracao(res.avisos ?? []);
-      setEvidencias(sug.evidencias);
-      setActiveTab(sug.tipoDetectado);
-
-      // Preenche Alteração
-      if (sug.alteracao.procedimento) setAltProcedimento(sug.alteracao.procedimento);
-      if (sug.alteracao.processo_sei) setAltProcessoSei(sug.alteracao.processo_sei);
-      if (sug.alteracao.tipo) {
-        setAltTipo(isArt95 ? 'APOSTILAMENTO' : sug.alteracao.tipo);
-      }
-      if (sug.alteracao.valor_diferenca !== undefined) {
-        setAltAcrescimo(sug.alteracao.valor_diferenca);
-      }
-      if (sug.alteracao.data_assinatura) setAltDataAssinatura(sug.alteracao.data_assinatura);
-      if (sug.alteracao.vigencia_termo_inicio) {
-        setAltVigInicio(sug.alteracao.vigencia_termo_inicio);
-      }
-      if (sug.alteracao.vigencia_termo_fim) setAltVigFim(sug.alteracao.vigencia_termo_fim);
-      if (sug.alteracao.publicacao_doerj_data) {
-        setAltDoerjData(sug.alteracao.publicacao_doerj_data);
-      }
-      if (sug.alteracao.publicacao_doerj_pagina) {
-        setAltDoerjPagina(sug.alteracao.publicacao_doerj_pagina);
-      }
-      if (sug.alteracao.justificativa_resumo) {
-        setAltJustificativa(sug.alteracao.justificativa_resumo);
-      }
-
-      // Preenche Fiscais
-      const hoje = new Date().toISOString().split('T')[0];
-      setFiscaisRows(
-        sug.fiscais.map((f) => ({
-          incluir: true,
-          nome: f.nome,
-          id_funcional: f.id_funcional,
-          funcao: f.funcao,
-          portaria_designacao: f.portaria_designacao || '',
-          data_publicacao_doerj: f.data_publicacao_doerj || hoje,
-          data_inicio: f.data_inicio || hoje,
-        }))
+      aplicarSugestoes(
+        res.sugestoes,
+        res.textoExtraido ?? '',
+        res.avisos ?? [],
+        arquivo?.name || 'texto colado'
       );
-
-      // Preenche Contrato (mantendo existentes se já houver)
-      if (sug.contrato.numero_contrato && !ctNumero) {
-        setCtNumero(sug.contrato.numero_contrato);
-      }
-      if (sug.contrato.processo_sei && !ctProcessoSei) {
-        setCtProcessoSei(sug.contrato.processo_sei);
-      }
-      if (sug.contrato.contratada_cnpj && !ctCnpj) {
-        setCtCnpj(sug.contrato.contratada_cnpj);
-      }
-      if (sug.contrato.valor_inicial && !ctValorInicial) {
-        setCtValorInicial(sug.contrato.valor_inicial);
-      }
-      if (sug.contrato.data_vigencia_inicio_original && !ctVigInicio) {
-        setCtVigInicio(sug.contrato.data_vigencia_inicio_original);
-      }
-      if (sug.contrato.data_vigencia_fim_original && !ctVigFim) {
-        setCtVigFim(sug.contrato.data_vigencia_fim_original);
-      }
     });
   };
 
@@ -441,53 +655,400 @@ export function CapturaDocumentoPanel({
 
       {/* Entrada do Documento */}
       <div className="bg-white border border-[#E2E8F0] p-5 rounded-sm space-y-4">
-        <div className="border-b border-[#E2E8F0] pb-3">
-          <h3 className="text-sm font-serif font-bold text-slate-900">
-            1. Envio de Extrato, Termo Aditivo ou Publicação DOERJ
-          </h3>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Aceita arquivos <code className="font-mono">.pdf, .txt, .csv, .html, .json</code> ou texto colado.
-            Os campos sugeridos permanecem totalmente editáveis para revisão humana.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <FileDropzone
-            label="Arquivo de Documento / Extrato"
-            helperText=".pdf (com camada de texto), .txt, .html, .csv, .json"
-            accept=".pdf,.txt,.csv,.html,.htm,.json"
-            file={arquivo}
-            onFileChange={setArquivo}
-          />
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-700">
-              Ou colar matéria do DOERJ / texto do extrato
-            </label>
-            <textarea
-              rows={4}
-              value={textoColado}
-              onChange={(e) => setTextoColado(e.target.value)}
-              placeholder="Cole aqui o texto da publicação do DOERJ, extrato de aditivo ou portaria de fiscalização..."
-              className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-sm text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-sempi-plum"
-            />
+        <div className="border-b border-[#E2E8F0] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-serif font-bold text-slate-900">
+              1. Origem das Informações (DOERJ ou Arquivo)
+            </h3>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Busque diretamente no schema <code className="font-mono">doerj</code> pelo Processo SEI ou envie um documento. Os campos ficam editáveis para revisão humana.
+            </p>
+          </div>
+          <div className="inline-flex border border-[#E2E8F0] rounded-sm bg-[#F8FAFC] p-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSourceMode('doerj')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-sm flex items-center gap-1.5 transition-colors cursor-pointer ${
+                sourceMode === 'doerj'
+                  ? 'bg-[#1E3A5F] text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Buscar no DOERJ</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSourceMode('arquivo')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-sm flex items-center gap-1.5 transition-colors cursor-pointer ${
+                sourceMode === 'arquivo'
+                  ? 'bg-[#335C67] text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Arquivo / Texto</span>
+            </button>
           </div>
         </div>
 
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={handleExtrair}
-            disabled={(!arquivo && !textoColado.trim()) || isExtracting}
-            className="px-4 py-2 bg-[#335C67] hover:bg-[#274851] disabled:opacity-50 text-white text-xs font-semibold uppercase tracking-wide rounded-sm flex items-center gap-2 transition-colors cursor-pointer"
-          >
-            {isExtracting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Sparkles className="w-4 h-4" />
+        {sourceMode === 'doerj' ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+              <div className="md:col-span-5">
+                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-700 mb-1">
+                  Processo SEI
+                </label>
+                <input
+                  type="text"
+                  value={doerjSeiQuery}
+                  onChange={(e) => setDoerjSeiQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      runDoerjSearch(
+                        doerjSeiQuery,
+                        doerjContratoQuery,
+                        doerjTermoQuery,
+                        doerjTabelaFilter
+                      );
+                    }
+                  }}
+                  placeholder="Ex.: SEI-380001/000653/2024"
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-sm text-xs font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-[#1E3A5F]"
+                />
+              </div>
+              <div className="md:col-span-3">
+                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-700 mb-1">
+                  Nº Contrato (fallback)
+                </label>
+                <input
+                  type="text"
+                  value={doerjContratoQuery}
+                  onChange={(e) => setDoerjContratoQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      runDoerjSearch(
+                        doerjSeiQuery,
+                        doerjContratoQuery,
+                        doerjTermoQuery,
+                        doerjTabelaFilter
+                      );
+                    }
+                  }}
+                  placeholder="Ex.: 004/2024"
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-sm text-xs font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-[#1E3A5F]"
+                />
+              </div>
+              <div className="md:col-span-4">
+                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-700 mb-1">
+                  Palavra-chave / Empresa (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={doerjTermoQuery}
+                  onChange={(e) => setDoerjTermoQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      runDoerjSearch(
+                        doerjSeiQuery,
+                        doerjContratoQuery,
+                        doerjTermoQuery,
+                        doerjTabelaFilter
+                      );
+                    }
+                  }}
+                  placeholder="Ex.: Webtrip, Mapear, Otoni..."
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-sm text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-[#1E3A5F]"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'TODAS', label: 'Todas as tabelas' },
+                    { id: 'extrato_instrumento_contratual', label: 'Extrato Contratual' },
+                    { id: 'extrato_termo_aditivo', label: 'Termos Aditivos' },
+                    { id: 'extrato_termo', label: 'Termos / Apostilamentos' },
+                  ] as const
+                ).map((chip) => {
+                  const count =
+                    chip.id === 'TODAS'
+                      ? doerjContagem
+                        ? doerjContagem.extrato_instrumento_contratual +
+                          doerjContagem.extrato_termo_aditivo +
+                          doerjContagem.extrato_termo
+                        : null
+                      : doerjContagem?.[chip.id] ?? null;
+                  const active = doerjTabelaFilter === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => {
+                        setDoerjTabelaFilter(chip.id);
+                        if (
+                          doerjSeiQuery.trim().length >= 3 ||
+                          doerjContratoQuery.trim().length >= 3 ||
+                          doerjTermoQuery.trim().length >= 3
+                        ) {
+                          runDoerjSearch(
+                            doerjSeiQuery,
+                            doerjContratoQuery,
+                            doerjTermoQuery,
+                            chip.id
+                          );
+                        }
+                      }}
+                      className={`px-2.5 py-1 text-[11px] font-medium rounded-sm border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                          : 'bg-[#F8FAFC] text-slate-700 border-[#E2E8F0] hover:bg-slate-100'
+                      }`}
+                    >
+                      {chip.label}
+                      {count !== null ? ` (${count})` : ''}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  runDoerjSearch(
+                    doerjSeiQuery,
+                    doerjContratoQuery,
+                    doerjTermoQuery,
+                    doerjTabelaFilter
+                  )
+                }
+                disabled={
+                  (doerjSeiQuery.trim().length < 3 &&
+                    doerjContratoQuery.trim().length < 3 &&
+                    doerjTermoQuery.trim().length < 3) ||
+                  isSearchingDoerj
+                }
+                className="px-4 py-2 bg-[#1E3A5F] hover:bg-[#142842] disabled:opacity-50 text-white text-xs font-semibold uppercase tracking-wide rounded-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                {isSearchingDoerj ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Search className="w-4 h-4" />
+                )}
+                <span>Buscar no DOERJ (IOERJ)</span>
+              </button>
+            </div>
+
+            {doerjAviso && (
+              <div className="border border-amber-300 bg-amber-50 p-3 rounded-sm text-xs text-amber-900">
+                {doerjAviso}
+              </div>
             )}
-            <span>Extrair sugestões</span>
-          </button>
-        </div>
+
+            <div className="flex items-start gap-2 px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-sm text-[11px] text-slate-600">
+              <Info className="w-3.5 h-3.5 text-[#335C67] shrink-0 mt-0.5" />
+              <span>
+                Busca <strong>ao vivo no portal oficial do IOERJ</strong> filtrando apenas <em>Extrato de Instrumento Contratual</em>, <em>Extrato de Termo</em> e <em>Extrato de Termo Aditivo</em>. Os dados já salvos no contrato permanecem intactos; nada é gravado sem sua revisão e confirmação.
+              </span>
+            </div>
+
+            {doerjBuscou && !isSearchingDoerj && doerjResultados.length === 0 && !errorMessage && (
+              <div className="border border-[#E2E8F0] bg-[#F8FAFC] p-4 rounded-sm text-center text-xs text-slate-600">
+                Nenhuma publicação encontrada no DOERJ para os critérios informados. Tente buscar também pelo nome da empresa em <strong>Palavra-chave</strong>.
+              </div>
+            )}
+
+            {doerjResultados.length > 0 && (
+              <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+                {doerjResultados.map((reg) => {
+                  const key = `${reg.tabela}:${reg.id_registro}`;
+                  const isExpanded = doerjExpandedKey === key;
+                  const isLoaded = doerjLoadedKey === key;
+
+                  const badgeTabela =
+                    reg.tabela === 'extrato_instrumento_contratual'
+                      ? {
+                          label: 'Extrato Contratual',
+                          cls: 'bg-[#1E3A5F]/10 text-[#1E3A5F] border-[#1E3A5F]/25',
+                        }
+                      : reg.tabela === 'extrato_termo_aditivo'
+                        ? {
+                            label: 'Termo Aditivo',
+                            cls: 'bg-[#335C67]/10 text-[#335C67] border-[#335C67]/25',
+                          }
+                        : {
+                            label: 'Termo / Apostilamento',
+                            cls: 'bg-amber-50 text-amber-800 border-amber-300',
+                          };
+
+                  const badgeOrigem =
+                    reg.match_origem === 'CONTRATO_SEMPI'
+                      ? 'Match: Contrato SEMPI'
+                      : reg.match_origem === 'TERMO_LIVRE'
+                        ? 'Match: Palavra-chave'
+                        : reg.match_origem === 'PROCESSO_SEI'
+                          ? 'Match: SEI'
+                          : null;
+
+                  return (
+                    <div
+                      key={key}
+                      className={`border rounded-sm p-3.5 transition-colors ${
+                        isLoaded
+                          ? 'border-[#1E3A5F] bg-[#F8FAFC]'
+                          : 'border-[#E2E8F0] bg-white'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`px-2 py-0.5 text-[10px] font-mono font-bold uppercase border rounded-sm ${badgeTabela.cls}`}
+                          >
+                            {badgeTabela.label}
+                          </span>
+                          {badgeOrigem && (
+                            <span className="px-1.5 py-0.5 text-[10px] font-mono bg-slate-100 text-slate-700 border border-slate-200 rounded-sm">
+                              {badgeOrigem}
+                            </span>
+                          )}
+                          {reg.data_publicacao && (
+                            <span className="text-[11px] font-mono tabular-nums text-slate-700 font-semibold">
+                              DOERJ {formatDate(reg.data_publicacao)}
+                              {reg.pagina ? ` · pág. ${reg.pagina}` : ''}
+                            </span>
+                          )}
+                          <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                            ID #{reg.id_registro}
+                          </span>
+                          {reg.url_origem && (
+                            <a
+                              href={reg.url_origem}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E3A5F] hover:underline"
+                            >
+                              <span>Abrir no IOERJ</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                          {reg.jaRegistrado && (
+                            <span className="px-2 py-0.5 text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-sm">
+                              Já registrado ({reg.jaRegistrado.procedimento})
+                            </span>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleCarregarDoerj(reg)}
+                          disabled={loadingDoerjKey === key}
+                          className="px-3 py-1 bg-[#335C67] hover:bg-[#274851] disabled:opacity-60 text-white text-[11px] font-semibold rounded-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          {loadingDoerjKey === key ? (
+                            <>
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                              <span>Extraindo PDF...</span>
+                            </>
+                          ) : isLoaded ? (
+                            <span>Carregado no formulário ✓</span>
+                          ) : (
+                            <span>Carregar no formulário</span>
+                          )}
+                        </button>
+                      </div>
+
+                      <p className="text-xs text-slate-700 leading-relaxed">
+                        {isExpanded
+                          ? reg.texto
+                          : `${reg.texto.slice(0, 260)}${reg.texto.length > 260 ? '...' : ''}`}
+                      </p>
+
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
+                        <div className="flex flex-wrap items-center gap-3">
+                          {reg.sugestoes.contrato.numero_contrato && (
+                            <span>Ctr.: {reg.sugestoes.contrato.numero_contrato}</span>
+                          )}
+                          {reg.sugestoes.alteracao.procedimento && (
+                            <span>Proc.: {reg.sugestoes.alteracao.procedimento}</span>
+                          )}
+                          {reg.sugestoes.alteracao.valor_diferenca !== undefined && (
+                            <span>
+                              Valor: {formatCurrency(reg.sugestoes.alteracao.valor_diferenca)}
+                            </span>
+                          )}
+                          {reg.sugestoes.alteracao.vigencia_termo_inicio &&
+                            reg.sugestoes.alteracao.vigencia_termo_fim && (
+                              <span>
+                                Vig.: {formatDate(reg.sugestoes.alteracao.vigencia_termo_inicio)}–
+                                {formatDate(reg.sugestoes.alteracao.vigencia_termo_fim)}
+                              </span>
+                            )}
+                          {reg.sugestoes.fiscais.length > 0 && (
+                            <span>Fiscais: {reg.sugestoes.fiscais.length}</span>
+                          )}
+                        </div>
+                        {reg.texto.length > 260 && (
+                          <button
+                            type="button"
+                            onClick={() => setDoerjExpandedKey(isExpanded ? null : key)}
+                            className="text-[#1E3A5F] hover:underline font-sans font-semibold cursor-pointer"
+                          >
+                            {isExpanded ? 'Recolher texto' : 'Ver texto completo'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <FileDropzone
+                label="Arquivo de Documento / Extrato"
+                helperText=".pdf (com camada de texto), .txt, .html, .csv, .json"
+                accept=".pdf,.txt,.csv,.html,.htm,.json"
+                file={arquivo}
+                onFileChange={setArquivo}
+              />
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-700">
+                  Ou colar matéria do DOERJ / texto do extrato
+                </label>
+                <textarea
+                  rows={4}
+                  value={textoColado}
+                  onChange={(e) => setTextoColado(e.target.value)}
+                  placeholder="Cole aqui o texto da publicação do DOERJ, extrato de aditivo ou portaria de fiscalização..."
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-sm text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-sempi-plum"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleExtrair}
+                disabled={(!arquivo && !textoColado.trim()) || isExtracting}
+                className="px-4 py-2 bg-[#335C67] hover:bg-[#274851] disabled:opacity-50 text-white text-xs font-semibold uppercase tracking-wide rounded-sm flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                {isExtracting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                <span>Extrair sugestões</span>
+              </button>
+            </div>
+          </>
+        )}
 
         {avisosExtracao.length > 0 && (
           <div className="border border-amber-300 bg-amber-50 p-3 rounded-sm text-xs text-amber-900">
@@ -521,18 +1082,20 @@ export function CapturaDocumentoPanel({
       </div>
 
       {/* Feedback */}
-      {errorMessage && (
-        <div className="border border-red-300 bg-red-50 text-red-900 p-3.5 rounded-sm flex items-start gap-2.5 text-xs">
-          <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
-          <div>{errorMessage}</div>
-        </div>
-      )}
-      {successMessage && (
-        <div className="border border-emerald-300 bg-emerald-50 text-emerald-900 p-3.5 rounded-sm flex items-start gap-2.5 text-xs">
-          <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-          <div>{successMessage}</div>
-        </div>
-      )}
+      <div ref={formRef} className="space-y-3 scroll-mt-4">
+        {errorMessage && (
+          <div className="border border-red-300 bg-red-50 text-red-900 p-3.5 rounded-sm flex items-start gap-2.5 text-xs">
+            <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+            <div>{errorMessage}</div>
+          </div>
+        )}
+        {successMessage && (
+          <div className="border border-emerald-300 bg-emerald-50 text-emerald-900 p-3.5 rounded-sm flex items-start gap-2.5 text-xs">
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+            <div>{successMessage}</div>
+          </div>
+        )}
+      </div>
 
       {/* Abas de Revisão Humana */}
       <div className="bg-white border border-[#E2E8F0] rounded-sm">

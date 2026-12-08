@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test:import": "tsx --test scripts/tests/importacao.test.ts"
+    "test:import": "tsx --test scripts/tests/importacao.test.ts",
+    "ioerj:sync": "tsx scripts/atualizar_base_ioerj.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",

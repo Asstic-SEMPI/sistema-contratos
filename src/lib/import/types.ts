@@ -252,3 +252,34 @@ export interface DocumentoSugestoes {
     }
   >;
 }
+
+export type DoerjTabela =
+  | 'extrato_instrumento_contratual'
+  | 'extrato_termo_aditivo'
+  | 'extrato_termo';
+
+export interface DoerjRegistro {
+  tabela: DoerjTabela;
+  id_registro: number;
+  tipo: string | null;
+  data_publicacao: string | null;
+  ano: number | null;
+  texto: string;
+  arquivo_origem: string | null;
+  imported_at: string | null;
+  pagina?: string | null;
+  jornal?: string | null;
+  url_origem?: string | null;
+  view_path?: string | null;
+  snippet?: string | null;
+  texto_carregado?: boolean;
+  match_origem?: 'PROCESSO_SEI' | 'CONTRATO_SEMPI' | 'TERMO_LIVRE';
+}
+
+export interface DoerjRegistroEnriquecido extends DoerjRegistro {
+  sugestoes: DocumentoSugestoes;
+  jaRegistrado?: {
+    id: string;
+    procedimento: string;
+  } | null;
+}

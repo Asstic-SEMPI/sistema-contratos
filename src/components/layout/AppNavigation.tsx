@@ -211,9 +211,9 @@ export function AppNavigation({ userEmail, profile, children }: AppNavigationPro
             ${mobileMenuOpen ? 'translate-x-0 top-16 md:top-0' : '-translate-x-full md:translate-x-0'}
           `}
         >
-          <div className="p-4 space-y-1 overflow-y-auto">
-            <div className="px-3 py-2 text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">
-              Navegação Estruturada
+          <div className="p-3.5 space-y-1 overflow-y-auto">
+            <div className="px-3 py-1.5 text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-400">
+              Menu Principal
             </div>
             {visibleNavItems.map((item) => {
               const Icon = item.icon;
@@ -226,11 +226,11 @@ export function AppNavigation({ userEmail, profile, children }: AppNavigationPro
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
                   className={`
-                    group flex items-start gap-3 px-3.5 py-3 rounded-lg border transition-all duration-150
+                    group flex items-start gap-3 px-3.5 py-2.5 rounded-md border transition-all duration-150
                     ${
                       isActive
                         ? 'bg-[#142842] border-[#1E3A5F] border-l-4 border-l-amber-500 text-white font-semibold shadow-xs'
-                        : 'border-transparent text-slate-700 hover:bg-slate-50 hover:border-slate-200/60'
+                        : 'border-transparent text-slate-700 hover:bg-slate-50 hover:border-slate-200/70'
                     }
                   `}
                 >
@@ -240,7 +240,7 @@ export function AppNavigation({ userEmail, profile, children }: AppNavigationPro
                     }`}
                   />
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs flex items-center justify-between">
+                    <div className="text-[13px] leading-snug flex items-center justify-between">
                       <span>{item.label}</span>
                       <ChevronRight
                         className={`w-3.5 h-3.5 transition-transform ${
@@ -251,8 +251,8 @@ export function AppNavigation({ userEmail, profile, children }: AppNavigationPro
                       />
                     </div>
                     <div
-                      className={`text-[10px] truncate mt-0.5 font-normal ${
-                        isActive ? 'text-slate-300' : 'text-slate-400'
+                      className={`text-[11px] truncate mt-0.5 font-normal ${
+                        isActive ? 'text-slate-300' : 'text-slate-500'
                       }`}
                     >
                       {item.sublabel}
@@ -279,7 +279,7 @@ export function AppNavigation({ userEmail, profile, children }: AppNavigationPro
 
         {/* Área Principal de Conteúdo Fluida e Protegida contra Rompimento */}
         <main className="flex-1 min-w-0 w-full p-4 sm:p-6 lg:p-8 overflow-y-auto">
-          <div className="max-w-[1600px] mx-auto w-full space-y-6">
+          <div className="max-w-[1440px] mx-auto w-full space-y-6">
             {children}
           </div>
         </main>
