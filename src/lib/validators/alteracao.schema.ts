@@ -37,6 +37,7 @@ export const alteracaoSchema = z
     publicacao_doerj_pagina: z.string().optional().nullable(),
     publicacao_pncp_data: z.string().optional().nullable(),
     observacoes: z.string().optional().nullable(),
+    reajuste_indice: z.boolean().default(false),
     em_elaboracao: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {

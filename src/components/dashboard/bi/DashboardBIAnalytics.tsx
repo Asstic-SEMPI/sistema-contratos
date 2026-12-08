@@ -15,25 +15,23 @@ export function DashboardBIAnalytics({ dataset }: { dataset: DashboardBIDataSet 
   return (
     <CrossFilterProvider dataset={dataset}>
       <div className="space-y-6">
-        {/* Cabeçalho Principal */}
-        <div className="border-b border-slate-200 pb-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-1.5">
-            <div className="flex items-center gap-2 text-xs font-sans font-medium text-slate-500">
-              <span>Painel de Gestão</span>
-              <span className="text-slate-300">·</span>
-              <span className="text-[#1E3A5F] font-semibold">SEMPI-RJ</span>
-            </div>
+        {/* Cabeçalho Executivo (Padrão Navy Institucional) */}
+        <div className="bg-gradient-to-r from-[#0D1B2E] via-[#142842] to-[#1E3A5F] text-white rounded-md p-5 sm:p-6 border-b-2 border-amber-500 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+            <span className="text-xs font-medium text-amber-400">
+              Painel de Gestão · SEMPI-RJ (Órgão 59000)
+            </span>
 
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#335C67]/10 border border-[#335C67]/25 text-[#335C67] rounded-sm text-xs font-medium self-start sm:self-auto">
-              <span className="w-2 h-2 rounded-full bg-[#335C67]" />
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/10 border border-white/20 text-slate-100 rounded-sm text-xs font-medium self-start sm:self-auto">
+              <span className="w-2 h-2 rounded-full bg-amber-400" />
               <span>Filtros interativos ativos</span>
             </div>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-serif font-bold text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-sans font-bold text-white tracking-tight">
             Gestão de Contratos e Execução Financeira
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
+          <p className="text-xs sm:text-sm text-slate-300 mt-1">
             Acompanhe valores, vigências e pagamentos em tempo real. Clique em qualquer gráfico ou cartão para filtrar os dados.
           </p>
         </div>

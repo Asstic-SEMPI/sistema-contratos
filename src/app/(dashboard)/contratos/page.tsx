@@ -196,7 +196,7 @@ export default async function ContratosPage({ searchParams }: ContratosPageProps
             <span className="text-slate-300">·</span>
             <span className="text-[#1E3A5F] font-semibold">Lei nº 14.133/2021</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-serif font-bold text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-sans font-bold text-slate-900 tracking-tight">
             Contratos Administrativos e Instrumentos Art. 95
           </h1>
           <p className="text-sm text-slate-600 mt-1">

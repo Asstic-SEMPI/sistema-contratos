@@ -4,6 +4,10 @@ import React, { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { SlideOverDrawer } from '@/components/ui-ledger/SlideOverDrawer';
 import { createAlteracaoAction, type AlteracaoActionResponse } from '@/actions/alteracoes.actions';
+import {
+  calcularConsumoTeto,
+  calcularValorDiferencaTermo,
+} from '@/lib/contratos/aditivo-calc';
 import { formatCurrency, formatPercent } from '@/lib/utils';
 import {
   Plus,
@@ -23,7 +27,8 @@ interface NovoAditivoDrawerProps {
   contratoId: string;
   tipoFormalizacao: TipoInstrumento;
   tipoContrato?: TipoContrato;
-  valorInicial: number; // Valor Base
+  valorInicial: number; // Valor Base Inicial (para teto de 25%)
+  valorBaseRenovacao?: number; // Base do último termo aditivo (para renovação contínua)
   valorAtualizado: number;
   vigenciaFimAtual: string;
 }
@@ -33,47 +38,52 @@ export function NovoAditivoDrawer({
   tipoFormalizacao,
   tipoContrato = 'CONTINUO',
   valorInicial,
+  valorBaseRenovacao,
   valorAtualizado,
   vigenciaFimAtual,
 }: NovoAditivoDrawerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const isArt95 = tipoFormalizacao === 'NOTA_EMPENHO_FORCA_CONTRATO';
   const isContinuo = tipoContrato === 'CONTINUO';
+  const baseRenovacao = valorBaseRenovacao ?? valorInicial;
 
   const [tipo, setTipo] = useState<TipoAlteracao>(isArt95 ? 'APOSTILAMENTO' : 'ADITIVO_PRAZO');
   // Para aditivo misto/valor: valor de acréscimo aditivado digitado pelo usuário
   const [acrescimoAditivado, setAcrescimoAditivado] = useState<number>(0);
+  const [reajusteIndice, setReajusteIndice] = useState<boolean>(false);
   const [novaDataFim, setNovaDataFim] = useState<string>('');
 
   const [isPending, startTransition] = useTransition();
   const [result, setResult] = useState<AlteracaoActionResponse | null>(null);
   const router = useRouter();
 
-  // 1. Cálculo da Parcela de Renovação de Prazo (Contrato Contínuo)
-  const parcelaRenovacaoPrazo = (isContinuo && (tipo === 'ADITIVO_PRAZO' || tipo === 'ADITIVO_MISTO'))
-    ? valorInicial
-    : 0;
+  const parcelaRenovacaoPrazo =
+    isContinuo && (tipo === 'ADITIVO_PRAZO' || tipo === 'ADITIVO_MISTO')
+      ? baseRenovacao
+      : 0;
 
-  // 2. Cálculo do Valor Diferença Total deste Termo
-  let valorDiferencaTermo = 0;
-  if (tipo === 'ADITIVO_PRAZO') {
-    valorDiferencaTermo = parcelaRenovacaoPrazo;
-  } else if (tipo === 'ADITIVO_MISTO') {
-    valorDiferencaTermo = parcelaRenovacaoPrazo + acrescimoAditivado;
-  } else if (tipo === 'ADITIVO_VALOR' || tipo === 'APOSTILAMENTO') {
-    valorDiferencaTermo = acrescimoAditivado;
-  }
+  const valorDiferencaTermo = calcularValorDiferencaTermo({
+    tipo,
+    isContinuo,
+    valorInicial,
+    valorBaseRenovacao: baseRenovacao,
+    acrescimo: acrescimoAditivado,
+  });
 
-  // 3. Novo Valor Global Previsto
   const novoValorPrevisto = valorAtualizado + valorDiferencaTermo;
 
-  // 4. Cálculo do Teto Legal de 25% (Art. 125 da Lei 14.133/21)
-  // O teto é SEMPRE calculado sobre o Valor Base (valorInicial)
-  const tetoLegal25 = valorInicial * 0.25;
-  // Apenas a alteração de valor (acréscimo quantitativo/qualitativo) consome o teto de 25%
-  const valorQueConsomeTeto = (tipo === 'ADITIVO_MISTO' || tipo === 'ADITIVO_VALOR') ? acrescimoAditivado : 0;
-  const percentualConsumoTeto = valorInicial > 0 ? (valorQueConsomeTeto / valorInicial) * 100 : 0;
-  const estouraTeto25 = valorQueConsomeTeto > tetoLegal25;
+  // Teto Legal de 25% (Art. 125 da Lei 14.133/21) é SEMPRE sobre o Valor Base Inicial
+  const {
+    tetoLegal: tetoLegal25,
+    valorQueConsomeTeto,
+    percentualConsumo: percentualConsumoTeto,
+    estouraTeto: estouraTeto25,
+  } = calcularConsumoTeto({
+    tipo,
+    valorInicial,
+    acrescimo: acrescimoAditivado,
+    reajusteIndice,
+  });
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -84,6 +94,12 @@ export function NovoAditivoDrawer({
     formData.set('tipo', tipo);
     // Envia o valor_diferenca total consolidado
     formData.set('valor_diferenca', String(valorDiferencaTermo));
+    formData.set(
+      'reajuste_indice',
+      (tipo === 'ADITIVO_VALOR' || tipo === 'ADITIVO_MISTO') && reajusteIndice
+        ? 'true'
+        : 'false'
+    );
 
     startTransition(async () => {
       const response = await createAlteracaoAction(formData);
@@ -108,6 +124,7 @@ export function NovoAditivoDrawer({
           setIsOpen(true);
           setResult(null);
           setAcrescimoAditivado(0);
+          setReajusteIndice(false);
         }}
         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sempi-plum hover:bg-sempi-plum-hover text-white text-xs font-semibold uppercase tracking-wider rounded-lg shadow-xs transition-colors cursor-pointer"
       >
@@ -409,10 +426,29 @@ export function NovoAditivoDrawer({
                 />
                 <span className="text-[10px] text-slate-500 mt-1 block">
                   {tipo === 'ADITIVO_MISTO'
-                    ? 'Informe apenas a parcela de alteração de valor (acréscimo ou supressão). O valor base será somado automaticamente.'
+                    ? `Informe apenas o acréscimo/reajuste além da renovação (base: ${formatCurrency(baseRenovacao)}).`
                     : 'Valores positivos indicam acréscimo/reajuste. Valores negativos indicam supressão.'}
                 </span>
               </div>
+
+              {(tipo === 'ADITIVO_VALOR' || tipo === 'ADITIVO_MISTO') && (
+                <label className="flex items-start gap-2.5 p-2.5 bg-white border border-slate-200 rounded-md cursor-pointer hover:border-[#1E3A5F]/40 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={reajusteIndice}
+                    onChange={(e) => setReajusteIndice(e.target.checked)}
+                    className="mt-0.5 rounded border-slate-300 text-[#1E3A5F] focus:ring-[#1E3A5F]"
+                  />
+                  <div className="text-[11px] leading-snug">
+                    <span className="font-semibold text-slate-800 block">
+                      Reajuste por índice oficial / repactuação (não consome o teto de 25%)
+                    </span>
+                    <span className="text-slate-500">
+                      Marque esta opção quando a variação de valor decorrer de aplicação de índice (IPCA, IGPM, etc.), nos termos do Art. 136 da Lei nº 14.133/2021.
+                    </span>
+                  </div>
+                </label>
+              )}
             </div>
           )}
 
@@ -436,8 +472,8 @@ export function NovoAditivoDrawer({
 
               {isContinuo && (tipo === 'ADITIVO_PRAZO' || tipo === 'ADITIVO_MISTO') && (
                 <div className="flex justify-between text-sempi-teal font-semibold">
-                  <span>(+) Renovação Prazo Contínuo (Valor Base):</span>
-                  <span>+ {formatCurrency(valorInicial)}</span>
+                  <span>(+) Renovação Prazo Contínuo (Base Último Termo):</span>
+                  <span>+ {formatCurrency(baseRenovacao)}</span>
                 </div>
               )}
 

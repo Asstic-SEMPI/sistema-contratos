@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface SlideOverDrawerProps {
@@ -20,6 +21,12 @@ export function SlideOverDrawer({
   size = 'md',
   children,
 }: SlideOverDrawerProps) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -30,7 +37,16 @@ export function SlideOverDrawer({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
+  if (!isOpen || !mounted) return null;
 
   const sizeClasses = {
     sm: 'max-w-md',
@@ -39,19 +55,25 @@ export function SlideOverDrawer({
     xl: 'max-w-4xl',
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
       <div
-        className={`w-full ${sizeClasses[size]} bg-white border-l border-slate-200 h-full flex flex-col shadow-drawer animate-in slide-in-from-right duration-200`}
+        onClick={(e) => e.stopPropagation()}
+        className={`w-full ${sizeClasses[size]} bg-white border-l border-slate-200 h-full flex flex-col shadow-2xl animate-in slide-in-from-right duration-200`}
       >
-        {/* Cabeçalho */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between shrink-0">
-          <div>
-            <h2 className="text-base font-serif font-bold text-slate-900 tracking-tight">
+        {/* Cabeçalho Navy Institucional */}
+        <div className="px-5 py-4 bg-[#0D1B2E] text-white border-b-2 border-amber-500 flex items-center justify-between gap-4 shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-base font-sans font-bold text-white tracking-tight truncate">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-slate-500 mt-0.5 font-sans leading-tight">
+              <p className="text-xs text-slate-300 mt-0.5 font-sans leading-snug truncate">
                 {subtitle}
               </p>
             )}
@@ -59,7 +81,7 @@ export function SlideOverDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 hover:bg-slate-200/70 text-slate-400 hover:text-slate-800 rounded-lg transition-colors cursor-pointer"
+            className="p-1.5 hover:bg-white/15 text-slate-300 hover:text-white rounded-md transition-colors cursor-pointer shrink-0"
             title="Fechar (Esc)"
           >
             <X className="w-5 h-5" />
@@ -67,10 +89,11 @@ export function SlideOverDrawer({
         </div>
 
         {/* Conteúdo com Scroll */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 font-sans">
+        <div className="p-5 sm:p-6 overflow-y-auto flex-1 bg-slate-50/50 font-sans">
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

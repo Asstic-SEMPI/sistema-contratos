@@ -27,6 +27,12 @@ import {
   normalizeDoerjText,
 } from '../../src/lib/import/documento-extractor';
 import { parseIoerjSearchHtml } from '../../src/lib/import/ioerj-client';
+import {
+  calcularConsumoTeto,
+  calcularConsumoTetoAcumulado,
+  calcularValorDiferencaTermo,
+  obterBaseRenovacao,
+} from '../../src/lib/contratos/aditivo-calc';
 
 const FIXTURES_DIR = path.join(process.cwd(), 'scripts', 'fixtures');
 
@@ -486,4 +492,43 @@ test('parseIoerjSearchHtml filtra apenas os 3 tipos permitidos e descarta Portar
 
   const norm = normalizeDoerjText('V A L O R : ses-\nsenta meses SEI-\n380001/000653/2024');
   assert.ok(norm.includes('VALOR : sessenta meses SEI-380001/000653/2024'));
+});
+
+test('aditivo-calc: base de renovação segue último termo, índice não consome 25% e teto incide sobre valor inicial', () => {
+  const valorInicial = 100000;
+
+  // 1º Termo: Aditivo Misto com reajuste por índice de 10.000 (não consome 25%) -> valor_diferenca = 110.000
+  // Base de renovação passa para 110.000
+  const baseApos1 = obterBaseRenovacao(valorInicial, [
+    { tipo: 'ADITIVO_MISTO', valor_diferenca: 110000, reajuste_indice: true },
+  ]);
+  assert.equal(baseApos1, 110000);
+
+  // 2º Termo: Aditivo Misto com acréscimo quantitativo de 20.000 (consome 25% sobre valorInicial 100k = 20%)
+  // Renovação usa baseApos1 (110.000) + 20.000 = 130.000
+  const dif2 = calcularValorDiferencaTermo({
+    tipo: 'ADITIVO_MISTO',
+    isContinuo: true,
+    valorInicial,
+    valorBaseRenovacao: baseApos1,
+    acrescimo: 20000,
+  });
+  assert.equal(dif2, 130000);
+
+  const tetoComIndice = calcularConsumoTeto({
+    tipo: 'ADITIVO_MISTO',
+    valorInicial,
+    acrescimo: 30000,
+    reajusteIndice: true,
+  });
+  assert.equal(tetoComIndice.valorQueConsomeTeto, 0);
+  assert.equal(tetoComIndice.estouraTeto, false);
+
+  const acumulado = calcularConsumoTetoAcumulado(valorInicial, true, [
+    { tipo: 'ADITIVO_MISTO', valor_diferenca: 110000, reajuste_indice: true },
+    { tipo: 'ADITIVO_MISTO', valor_diferenca: 130000, reajuste_indice: false },
+  ]);
+  assert.equal(acumulado.acrescimoQueConsomeTetoTotal, 20000);
+  assert.equal(acumulado.percentualConsumoTetoLegal, 20);
+  assert.equal(acumulado.ultimaBaseRenovacao, 130000);
 });

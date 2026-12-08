@@ -72,6 +72,7 @@ export interface Database {
           prorrogavel: boolean;
           status: StatusInstrumento;
           observacoes: string | null;
+          reajuste_indice: boolean;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -90,6 +91,7 @@ export interface Database {
           prorrogavel?: boolean;
           status?: StatusInstrumento;
           observacoes?: string | null;
+          reajuste_indice?: boolean;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -108,6 +110,7 @@ export interface Database {
           prorrogavel?: boolean;
           status?: StatusInstrumento;
           observacoes?: string | null;
+          reajuste_indice?: boolean;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -292,6 +295,7 @@ export interface Database {
           publicacao_doerj_pagina: string | null;
           publicacao_pncp_data: string | null;
           observacoes: string | null;
+          reajuste_indice: boolean;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -312,6 +316,7 @@ export interface Database {
           publicacao_doerj_pagina?: string | null;
           publicacao_pncp_data?: string | null;
           observacoes?: string | null;
+          reajuste_indice?: boolean;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -332,6 +337,7 @@ export interface Database {
           publicacao_doerj_pagina?: string | null;
           publicacao_pncp_data?: string | null;
           observacoes?: string | null;
+          reajuste_indice?: boolean;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;

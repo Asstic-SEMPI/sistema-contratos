@@ -2,7 +2,8 @@
 
 import React, { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { X, Edit2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Edit2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { SlideOverDrawer } from '@/components/ui-ledger/SlideOverDrawer';
 import { updateEventoEmpenhoAction, type FinanceiroActionResponse } from '@/actions/financeiro.actions';
 import type { Database } from '@/lib/types/database.types';
 
@@ -12,6 +13,11 @@ interface EditarEventoEmpenhoDrawerProps {
   contratoId: string;
   evento: EventoRow;
 }
+
+const INPUT_CLASS =
+  'w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:border-[#1E3A5F] focus:ring-1 focus:ring-[#1E3A5F]/20 transition-colors';
+
+const LABEL_CLASS = 'block text-xs font-semibold text-slate-700 mb-1';
 
 export function EditarEventoEmpenhoDrawer({
   contratoId,
@@ -36,7 +42,7 @@ export function EditarEventoEmpenhoDrawer({
         setTimeout(() => {
           setIsOpen(false);
           router.refresh();
-        }, 1200);
+        }, 1000);
       }
     });
   };
@@ -45,189 +51,156 @@ export function EditarEventoEmpenhoDrawer({
     <>
       <button
         type="button"
-        onClick={() => setIsOpen(true)}
-        className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-white hover:bg-ledger-subtle text-ledger-text text-[10px] font-semibold border border-ledger-border uppercase tracking-wider transition-colors cursor-pointer"
+        onClick={() => {
+          setResult(null);
+          setIsOpen(true);
+        }}
+        className="inline-flex items-center gap-1 px-2 py-0.5 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold border border-slate-300 rounded-sm transition-colors cursor-pointer"
         title="Editar Evento Contábil"
       >
-        <Edit2 className="w-2.5 h-2.5 text-ledger-muted" />
+        <Edit2 className="w-3 h-3 text-[#1E3A5F]" />
         <span>Editar</span>
       </button>
 
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-none animate-in fade-in duration-150">
-          <div className="w-full max-w-xl bg-white border-l border-ledger-border h-full flex flex-col shadow-none">
-            {/* Cabeçalho */}
-            <div className="p-4 border-b border-ledger-border bg-ledger-subtle flex items-center justify-between">
+      <SlideOverDrawer
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        title={`Editar Evento ${evento.numero_ne_evento}`}
+        subtitle={`Processo ${evento.processo_sei} · Reforço / Anulação`}
+        size="md"
+      >
+        <form
+          key={evento.id}
+          onSubmit={handleSubmit}
+          className="space-y-4 text-xs"
+        >
+          {result?.message && !result.success && (
+            <div className="p-3.5 bg-rose-50 border border-rose-300 text-rose-900 rounded-md flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-ledger-muted">
-                  Execução Financeira — Alteração de Evento
-                </span>
-                <h2 className="text-base font-serif font-bold text-ledger-text">
-                  Editar Evento {evento.numero_ne_evento}
-                </h2>
+                <span className="font-semibold block">{result.message}</span>
+                {result.errors && (
+                  <ul className="list-disc list-inside mt-1 space-y-0.5">
+                    {Object.entries(result.errors).map(([field, errs]) => (
+                      <li key={field}>
+                        <strong>{field}:</strong> {errs.join(', ')}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                className="p-1 hover:bg-ledger-border text-ledger-muted hover:text-ledger-text transition-colors"
+            </div>
+          )}
+
+          {result?.success && (
+            <div className="p-3.5 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-md flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+              <span className="font-semibold">{result.message}</span>
+            </div>
+          )}
+
+          <div className="bg-white border border-slate-200 rounded-md p-4 space-y-3.5">
+            <div>
+              <label className={LABEL_CLASS}>Tipo de Evento Contábil *</label>
+              <select
+                name="tipo_evento"
+                required
+                defaultValue={evento.tipo_evento}
+                className={INPUT_CLASS}
               >
-                <X className="w-5 h-5" />
-              </button>
+                <option value="REFORCO">REFORÇO (Acréscimo de Dotação/Empenho)</option>
+                <option value="ANULACAO_PARCIAL">ANULAÇÃO PARCIAL (Redução do Saldo)</option>
+                <option value="ANULACAO_TOTAL">ANULAÇÃO TOTAL</option>
+              </select>
             </div>
 
-            {/* Formulário */}
-            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-              {result?.message && !result.success && (
-                <div className="p-3 bg-status-anomalia-bg/50 border border-status-anomalia text-status-anomalia flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold block">{result.message}</span>
-                    {result.errors && (
-                      <ul className="list-disc list-inside mt-1 space-y-0.5">
-                        {Object.entries(result.errors).map(([field, errs]) => (
-                          <li key={field}>
-                            <strong>{field}:</strong> {errs.join(', ')}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {result?.success && (
-                <div className="p-3 bg-status-vigente-bg/50 border border-status-vigente text-status-vigente flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span className="font-semibold">{result.message}</span>
-                </div>
-              )}
-
-              {/* Tipo de Evento */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                  Tipo de Evento Contábil *
-                </label>
-                <select
-                  name="tipo_evento"
+                <label className={LABEL_CLASS}>Número NE do Evento *</label>
+                <input
+                  type="text"
+                  name="numero_ne_evento"
                   required
-                  defaultValue={evento.tipo_evento}
-                  className="w-full p-2 text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white font-medium"
-                >
-                  <option value="REFORCO">REFORÇO (Acréscimo de Dotação/Empenho)</option>
-                  <option value="ANULACAO_PARCIAL">ANULAÇÃO PARCIAL (Redução do Saldo)</option>
-                  <option value="ANULACAO_TOTAL">ANULAÇÃO TOTAL</option>
-                </select>
-              </div>
-
-              {/* Número da NE do Evento e Chave SIGA */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                    Número NE do Evento *
-                  </label>
-                  <input
-                    type="text"
-                    name="numero_ne_evento"
-                    required
-                    defaultValue={evento.numero_ne_evento}
-                    className="w-full p-2 font-mono text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white uppercase"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                    Chave SIGA Evento
-                  </label>
-                  <input
-                    type="text"
-                    name="chave_siga"
-                    defaultValue={evento.chave_siga || ''}
-                    className="w-full p-2 font-mono text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white uppercase"
-                  />
-                </div>
-              </div>
-
-              {/* Processo SEI e Data do Evento */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                    Processo SEI *
-                  </label>
-                  <input
-                    type="text"
-                    name="processo_sei"
-                    required
-                    defaultValue={evento.processo_sei}
-                    className="w-full p-2 font-mono text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                    Data do Evento (SIAFE) *
-                  </label>
-                  <input
-                    type="date"
-                    name="data_evento"
-                    required
-                    defaultValue={evento.data_evento ? evento.data_evento.split('T')[0] : ''}
-                    className="w-full p-2 font-mono text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* Valor do Evento */}
-              <div>
-                <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                  Valor do Evento (R$) *
-                </label>
-                <div className="relative">
-                  <span className="absolute left-2.5 top-2 font-mono text-xs text-ledger-muted">
-                    R$
-                  </span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    name="valor_evento"
-                    required
-                    defaultValue={evento.valor_evento}
-                    className="w-full p-2 pl-9 font-mono tabular-nums text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* Motivo do Evento */}
-              <div>
-                <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                  Justificativa / Motivo Formal *
-                </label>
-                <textarea
-                  name="motivo"
-                  required
-                  rows={3}
-                  defaultValue={evento.motivo}
-                  className="w-full p-2 text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white"
+                  defaultValue={evento.numero_ne_evento}
+                  className={`${INPUT_CLASS} font-mono uppercase`}
                 />
               </div>
-
-              <div className="pt-4 border-t border-ledger-border flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsOpen(false)}
-                  className="px-3 py-1.5 border border-ledger-border text-xs font-semibold uppercase tracking-wider text-ledger-muted hover:bg-ledger-subtle cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="px-4 py-1.5 bg-sempi-plum hover:bg-sempi-plum-hover text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                >
-                  <span>{isPending ? 'Salvando...' : 'Salvar Alterações'}</span>
-                </button>
+              <div>
+                <label className={LABEL_CLASS}>Chave SIGA Evento</label>
+                <input
+                  type="text"
+                  name="chave_siga"
+                  defaultValue={evento.chave_siga || ''}
+                  className={`${INPUT_CLASS} font-mono uppercase`}
+                />
               </div>
-            </form>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={LABEL_CLASS}>Processo SEI *</label>
+                <input
+                  type="text"
+                  name="processo_sei"
+                  required
+                  defaultValue={evento.processo_sei}
+                  className={`${INPUT_CLASS} font-mono`}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Data do Evento (SIAFE) *</label>
+                <input
+                  type="date"
+                  name="data_evento"
+                  required
+                  defaultValue={evento.data_evento ? evento.data_evento.split('T')[0] : ''}
+                  className={`${INPUT_CLASS} font-mono tabular-nums`}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS}>Valor do Evento (R$) *</label>
+              <input
+                type="number"
+                step="0.01"
+                name="valor_evento"
+                required
+                defaultValue={evento.valor_evento}
+                className={`${INPUT_CLASS} font-mono tabular-nums font-bold`}
+              />
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS}>Justificativa / Motivo Formal *</label>
+              <textarea
+                name="motivo"
+                required
+                rows={3}
+                defaultValue={evento.motivo}
+                className={INPUT_CLASS}
+              />
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="pt-2 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md transition-colors cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={isPending}
+              className="px-4 py-2 bg-[#1E3A5F] hover:bg-[#142842] text-white text-xs font-semibold rounded-md disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              {isPending ? 'Salvando...' : 'Salvar Evento'}
+            </button>
+          </div>
+        </form>
+      </SlideOverDrawer>
     </>
   );
 }

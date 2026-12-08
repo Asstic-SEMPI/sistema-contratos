@@ -544,8 +544,25 @@ export async function updateLiquidacaoAction(
   }
 
   const payload = validation.data;
+  const rawOb = formData.get('ordem_bancaria');
+  const ordemBancaria =
+    typeof rawOb === 'string' && rawOb.trim().length > 0 ? rawOb.trim().toUpperCase() : null;
+  const rawValorPago = formData.get('valor_pago');
+  const parsedValorPago =
+    rawValorPago !== null && rawValorPago !== '' ? Number(rawValorPago) : undefined;
 
-  const updateLiq = {
+  const updateLiq: {
+    processo_sei: string;
+    numero_nota_fiscal: string;
+    data_emissao_nota_fiscal: string;
+    competencia_mes_ano: string;
+    numero_nota_liquidacao: string;
+    data_emissao_nl: string;
+    valor_liquidado: number;
+    data_pagamento_ob: string | null;
+    ordem_bancaria: string | null;
+    valor_pago?: number;
+  } = {
     processo_sei: payload.processo_sei,
     numero_nota_fiscal: payload.numero_nota_fiscal,
     data_emissao_nota_fiscal: payload.data_emissao_nota_fiscal,
@@ -554,6 +571,10 @@ export async function updateLiquidacaoAction(
     data_emissao_nl: payload.data_emissao_nl,
     valor_liquidado: payload.valor_liquidado,
     data_pagamento_ob: payload.data_pagamento_ob || null,
+    ordem_bancaria: ordemBancaria,
+    ...(parsedValorPago !== undefined && !Number.isNaN(parsedValorPago) && parsedValorPago >= 0
+      ? { valor_pago: parsedValorPago }
+      : {}),
   };
 
   const { error: dbError } = await (

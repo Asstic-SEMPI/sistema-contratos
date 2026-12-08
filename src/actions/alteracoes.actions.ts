@@ -61,6 +61,7 @@ export async function createAlteracaoAction(
     publicacao_doerj_pagina: formData.get('publicacao_doerj_pagina') || null,
     publicacao_pncp_data: formData.get('publicacao_pncp_data') || null,
     observacoes: formData.get('observacoes') || null,
+    reajuste_indice: formData.get('reajuste_indice') === 'true',
     em_elaboracao: formData.get('em_elaboracao') === 'true',
   };
 
@@ -124,6 +125,10 @@ export async function createAlteracaoAction(
     publicacao_doerj_pagina: payload.publicacao_doerj_pagina || null,
     publicacao_pncp_data: payload.publicacao_pncp_data || null,
     observacoes: payload.observacoes || null,
+    reajuste_indice:
+      payload.tipo === 'ADITIVO_VALOR' || payload.tipo === 'ADITIVO_MISTO'
+        ? payload.reajuste_indice
+        : false,
     created_by: user.id,
   };
 
@@ -226,6 +231,7 @@ export async function updateAlteracaoAction(
     publicacao_doerj_pagina: formData.get('publicacao_doerj_pagina') || null,
     publicacao_pncp_data: formData.get('publicacao_pncp_data') || null,
     observacoes: formData.get('observacoes') || null,
+    reajuste_indice: formData.get('reajuste_indice') === 'true',
     em_elaboracao: formData.get('em_elaboracao') === 'true',
   };
 
@@ -255,6 +261,10 @@ export async function updateAlteracaoAction(
     publicacao_doerj_pagina: payload.publicacao_doerj_pagina || null,
     publicacao_pncp_data: payload.publicacao_pncp_data || null,
     observacoes: payload.observacoes || null,
+    reajuste_indice:
+      payload.tipo === 'ADITIVO_VALOR' || payload.tipo === 'ADITIVO_MISTO'
+        ? payload.reajuste_indice
+        : false,
     updated_at: new Date().toISOString(),
   };
 

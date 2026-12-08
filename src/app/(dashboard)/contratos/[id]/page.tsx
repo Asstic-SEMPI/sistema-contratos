@@ -15,6 +15,10 @@ import { EditarAditivoDrawer } from '@/components/contratos/EditarAditivoDrawer'
 import { NovoFiscalDrawer } from '@/components/contratos/NovoFiscalDrawer';
 import { EditarFiscalDrawer } from '@/components/contratos/EditarFiscalDrawer';
 import { TabelaEmpenhosTree } from '@/components/contratos/TabelaEmpenhosTree';
+import {
+  calcularConsumoTetoAcumulado,
+  obterBaseRenovacao,
+} from '@/lib/contratos/aditivo-calc';
 import { formatDate, formatCNPJ, formatPercent, getDiasAteVencimento } from '@/lib/utils';
 import {
   FileText,
@@ -123,38 +127,15 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
     (a, b) => (a.ativo === b.ativo ? 0 : a.ativo ? -1 : 1)
   );
 
-  // Cálculos financeiros e Teto Legal do Art. 125 da Lei 14.133/2021
+  // Cálculos financeiros, Base de Renovação (último termo) e Teto Legal 25% (sempre sobre Valor Base Inicial)
   const isContinuo = contrato.tipo_contrato === 'CONTINUO';
   const diferencaTotalBruta = contrato.valor_atualizado - contrato.valor_inicial;
 
-  // Em contratos contínuos, renovação de vigência (Art. 106/107) NÃO consome o teto de 25%.
-  // Apenas acréscimos quantitativos ou qualitativos consomem a margem legal sobre o Valor Base.
-  const acrescimoQueConsomeTetoTotal = alteracoes.reduce((acc, alt) => {
-    const valorDif = Number(alt.valor_diferenca) || 0;
-    if (isContinuo) {
-      if (alt.tipo === 'ADITIVO_PRAZO') {
-        return acc;
-      }
-      if (alt.tipo === 'ADITIVO_MISTO') {
-        const acrescimoQualitativo = Math.max(0, valorDif - contrato.valor_inicial);
-        return acc + acrescimoQualitativo;
-      }
-      if (alt.tipo === 'ADITIVO_VALOR') {
-        return acc + valorDif;
-      }
-      return acc;
-    } else {
-      if (alt.tipo === 'ADITIVO_VALOR' || alt.tipo === 'ADITIVO_MISTO') {
-        return acc + valorDif;
-      }
-      return acc;
-    }
-  }, 0);
-
-  const percentualConsumoTetoLegal =
-    contrato.valor_inicial > 0
-      ? (acrescimoQueConsomeTetoTotal / contrato.valor_inicial) * 100
-      : 0;
+  const {
+    acrescimoQueConsomeTetoTotal,
+    percentualConsumoTetoLegal,
+    ultimaBaseRenovacao,
+  } = calcularConsumoTetoAcumulado(contrato.valor_inicial, isContinuo, alteracoes);
 
   const totalEmpenhadoLiquido = empenhos.reduce(
     (acc, e) => acc + (Number(e.saldo_empenho_liquido) || 0),
@@ -260,7 +241,7 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
           <div className="space-y-2.5 max-w-3xl">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-base sm:text-lg font-serif font-bold text-[#1E3A5F]">
+              <span className="text-base sm:text-lg font-sans font-bold text-[#1E3A5F]">
                 {contrato.numero_contrato
                   ? `Contrato nº ${contrato.numero_contrato}`
                   : 'Nota de Empenho Substitutiva (Art. 95)'}
@@ -287,7 +268,7 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
               )}
             </div>
 
-            <h1 className="text-xl sm:text-2xl font-serif font-bold text-slate-900 tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-sans font-bold text-slate-900 tracking-tight">
               {contrato.contratada_razao_social}
             </h1>
 
@@ -455,6 +436,7 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
               tipoFormalizacao={contrato.tipo_formalizacao}
               tipoContrato={contrato.tipo_contrato}
               valorInicial={contrato.valor_inicial}
+              valorBaseRenovacao={ultimaBaseRenovacao}
               valorAtualizado={contrato.valor_atualizado}
               vigenciaFimAtual={contrato.data_vigencia_fim_atual}
             />
@@ -478,13 +460,20 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
             </thead>
             <tbody className="divide-y divide-slate-100">
               {alteracoes.length > 0 ? (
-                alteracoes.map((alt) => (
+                alteracoes.map((alt, idx) => (
                   <tr key={alt.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="p-3.5 pl-5 font-bold font-mono text-slate-900">{alt.procedimento}</td>
                     <td className="p-3.5">
-                      <span className="inline-block px-2 py-0.5 border border-slate-200 rounded-md text-[10px] font-mono bg-slate-50 font-semibold text-slate-700">
-                        {alt.tipo}
-                      </span>
+                      <div className="flex flex-col items-start gap-1">
+                        <span className="inline-block px-2 py-0.5 border border-slate-200 rounded-md text-[10px] font-mono bg-slate-50 font-semibold text-slate-700">
+                          {alt.tipo}
+                        </span>
+                        {alt.reajuste_indice && (
+                          <span className="inline-block px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            Índice (fora do teto 25%)
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="p-3.5">
                       <CodeBadge value={alt.processo_sei} />
@@ -513,8 +502,15 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
                           alteracao={alt}
                           tipoContrato={contrato.tipo_contrato}
                           valorInicialContrato={contrato.valor_inicial}
+                          valorBaseRenovacao={obterBaseRenovacao(
+                            contrato.valor_inicial,
+                            alteracoes.slice(0, idx)
+                          )}
                           valorAtualizadoContrato={contrato.valor_atualizado}
                           dataVigenciaFimAtual={contrato.data_vigencia_fim_atual}
+                          isInstrumentoArt95={
+                            contrato.tipo_formalizacao === 'NOTA_EMPENHO_FORCA_CONTRATO'
+                          }
                         />
                       ) : (
                         <span className="text-slate-400 font-mono text-xs">—</span>

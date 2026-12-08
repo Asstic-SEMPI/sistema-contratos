@@ -157,6 +157,7 @@ export function CapturaDocumentoPanel({
   const [altDoerjData, setAltDoerjData] = useState('');
   const [altDoerjPagina, setAltDoerjPagina] = useState('');
   const [altJustificativa, setAltJustificativa] = useState('');
+  const [altReajusteIndice, setAltReajusteIndice] = useState(false);
   const [isReforma50, setIsReforma50] = useState(false);
 
   // Estado da aba Fiscais
@@ -206,6 +207,7 @@ export function CapturaDocumentoPanel({
     tipo: altTipo,
     valorInicial: valorInicialContrato,
     acrescimo: altAcrescimo,
+    reajusteIndice: altReajusteIndice,
     limitePercentual: isReforma50 ? 50 : 25,
   });
 
@@ -521,6 +523,12 @@ export function CapturaDocumentoPanel({
     if (altVigFim) fd.set('vigencia_termo_fim', altVigFim);
     if (altDoerjData) fd.set('publicacao_doerj_data', altDoerjData);
     if (altDoerjPagina) fd.set('publicacao_doerj_pagina', altDoerjPagina);
+    fd.set(
+      'reajuste_indice',
+      (altTipo === 'ADITIVO_VALOR' || altTipo === 'ADITIVO_MISTO') && altReajusteIndice
+        ? 'true'
+        : 'false'
+    );
     fd.set('em_elaboracao', 'false');
 
     startSave(async () => {
@@ -1306,12 +1314,24 @@ export function CapturaDocumentoPanel({
                     <span>Reforma de edifício/equipamento (limite 50%)</span>
                   </label>
                 </div>
-                <div className="font-mono text-[11px] text-slate-700">
-                  Consumo do teto legal (Art. 125):{' '}
-                  <strong className={tetoInfo.estouraTeto ? 'text-red-700' : 'text-emerald-800'}>
-                    {formatPercent(tetoInfo.percentualConsumo)}
-                  </strong>{' '}
-                  (teto: {formatCurrency(tetoInfo.tetoLegal)})
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-mono text-[11px] text-slate-700">
+                    Consumo do teto legal (Art. 125):{' '}
+                    <strong className={tetoInfo.estouraTeto ? 'text-red-700' : 'text-emerald-800'}>
+                      {formatPercent(tetoInfo.percentualConsumo)}
+                    </strong>{' '}
+                    (teto: {formatCurrency(tetoInfo.tetoLegal)})
+                  </div>
+                  {(altTipo === 'ADITIVO_VALOR' || altTipo === 'ADITIVO_MISTO') && (
+                    <label className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={altReajusteIndice}
+                        onChange={(e) => setAltReajusteIndice(e.target.checked)}
+                      />
+                      <span>Reajuste por índice oficial (não consome teto 25%)</span>
+                    </label>
+                  )}
                 </div>
               </div>
 

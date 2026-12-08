@@ -17,6 +17,7 @@ import type {
   VwDashboardExecucaoContratoRow,
 } from '@/lib/types/bi-analytics.types';
 import type { TipoContrato, TipoLicitacao, StatusInstrumento } from '@/lib/types/database.types';
+import { calcularConsumoTetoAcumulado } from '@/lib/contratos/aditivo-calc';
 
 type AlteracaoRow = Database['public']['Tables']['alteracoes_contratuais']['Row'];
 type EmpenhoRow = Database['public']['Tables']['financeiro_empenhos']['Row'];
@@ -293,36 +294,13 @@ export async function getDashboardBIData(): Promise<DashboardBIDataSet> {
     }
 
     // Cálculo do Percentual Acumulado de Acréscimos que consome o Teto Legal do Art. 125
-    // Em contratos contínuos, renovações de prazo (Art. 106/107) NÃO consomem o teto de 25%.
     const isContinuo = extra.tipo_contrato === 'CONTINUO';
     const valorInicialNum = Number(row.valor_inicial) || 0;
-
-    const acrescimoQueConsomeTetoTotal = contratoAlteracoes.reduce((acc, alt) => {
-      const valorDif = Number(alt.valor_diferenca) || 0;
-      if (isContinuo) {
-        if (alt.tipo === 'ADITIVO_PRAZO') {
-          return acc;
-        }
-        if (alt.tipo === 'ADITIVO_MISTO') {
-          const acrescimoQualitativo = Math.max(0, valorDif - valorInicialNum);
-          return acc + acrescimoQualitativo;
-        }
-        if (alt.tipo === 'ADITIVO_VALOR') {
-          return acc + valorDif;
-        }
-        return acc;
-      } else {
-        if (alt.tipo === 'ADITIVO_VALOR' || alt.tipo === 'ADITIVO_MISTO') {
-          return acc + valorDif;
-        }
-        return acc;
-      }
-    }, 0);
-
-    const percentualAcrescimoReal =
-      valorInicialNum > 0
-        ? (acrescimoQueConsomeTetoTotal / valorInicialNum) * 100
-        : 0;
+    const { percentualConsumoTetoLegal: percentualAcrescimoReal } = calcularConsumoTetoAcumulado(
+      valorInicialNum,
+      isContinuo,
+      contratoAlteracoes
+    );
 
     contratos.push({
       ...row,

@@ -24,6 +24,7 @@ interface AlteracaoItem {
   vigencia_termo_inicio: string | null;
   vigencia_termo_fim: string | null;
   processo_sei: string;
+  reajuste_indice?: boolean | null;
 }
 
 interface ReguaEvolucaoValorProps {
@@ -47,8 +48,9 @@ export function ReguaEvolucaoValor({
     (a, b) => new Date(a.data_assinatura).getTime() - new Date(b.data_assinatura).getTime()
   );
 
-  // Calcula os marcos acumulados
+  // Calcula os marcos acumulados (base de renovação acompanha o último termo; teto 25% sempre sobre valorInicial)
   let acumulador = valorInicial;
+  let baseCiclo = valorInicial;
   let consumoAcrecimosTotal = 0;
 
   const marcos = [
@@ -63,24 +65,33 @@ export function ReguaEvolucaoValor({
       detalhe: 'Origem da contratação',
       consumoTeto: 0,
     },
-    ...sortedAlteracoes.map((alt, index) => {
+    ...sortedAlteracoes.map((alt) => {
       const diferenca = Number(alt.valor_diferenca) || 0;
       acumulador += diferenca;
+      const isIndice = Boolean(alt.reajuste_indice);
 
-      // Se for contínuo e tiver prazo/misto, a parcela de renovação é valorInicial
       let detalhe = '';
       let acrescimoQueConsomeTeto = 0;
 
       if (isContinuo && alt.tipo === 'ADITIVO_PRAZO') {
-        detalhe = `Renovação de Ciclo Contínuo (+ ${formatCurrency(valorInicial)})`;
+        detalhe = `Renovação de Ciclo Contínuo (+ ${formatCurrency(baseCiclo)})`;
+        if (diferenca > 0) baseCiclo = diferenca;
       } else if (isContinuo && alt.tipo === 'ADITIVO_MISTO') {
-        acrescimoQueConsomeTeto = Math.max(0, diferenca - valorInicial);
-        detalhe = `Renovação (+ ${formatCurrency(valorInicial)}) + Acréscimo (+ ${formatCurrency(acrescimoQueConsomeTeto)})`;
+        const parcelaAcrescimo = Math.max(0, diferenca - baseCiclo);
+        acrescimoQueConsomeTeto = isIndice ? 0 : parcelaAcrescimo;
+        detalhe = `Renovação (+ ${formatCurrency(baseCiclo)}) + ${isIndice ? 'Reajuste Índice' : 'Acréscimo'} (+ ${formatCurrency(parcelaAcrescimo)})`;
+        if (diferenca > 0) baseCiclo = diferenca;
       } else if (alt.tipo === 'ADITIVO_VALOR') {
-        acrescimoQueConsomeTeto = diferenca;
-        detalhe = diferenca > 0 ? 'Acréscimo de Valor' : 'Supressão de Valor';
+        acrescimoQueConsomeTeto = isIndice ? 0 : diferenca;
+        detalhe = isIndice
+          ? 'Reajuste por Índice (não consome teto 25%)'
+          : diferenca > 0
+            ? 'Acréscimo de Valor'
+            : 'Supressão de Valor';
+        baseCiclo = Math.max(0, baseCiclo + diferenca);
       } else if (alt.tipo === 'APOSTILAMENTO') {
         detalhe = 'Reajuste / Apostilamento';
+        baseCiclo = Math.max(0, baseCiclo + diferenca);
       }
 
       consumoAcrecimosTotal += acrescimoQueConsomeTeto;

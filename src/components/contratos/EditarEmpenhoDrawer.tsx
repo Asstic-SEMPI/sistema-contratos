@@ -2,8 +2,10 @@
 
 import React, { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { X, Edit2, DollarSign, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Edit2, DollarSign, AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import { SlideOverDrawer } from '@/components/ui-ledger/SlideOverDrawer';
 import { updateEmpenhoAction, type FinanceiroActionResponse } from '@/actions/financeiro.actions';
+import { formatCurrency } from '@/lib/utils';
 import type { Database } from '@/lib/types/database.types';
 
 type EmpenhoRow = Database['public']['Tables']['financeiro_empenhos']['Row'];
@@ -14,6 +16,11 @@ interface EditarEmpenhoDrawerProps {
   empenho: EmpenhoRow;
   aditivos: AlteracaoRow[];
 }
+
+const INPUT_CLASS =
+  'w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:border-[#1E3A5F] focus:ring-1 focus:ring-[#1E3A5F]/20 transition-colors';
+
+const LABEL_CLASS = 'block text-xs font-semibold text-slate-700 mb-1';
 
 export function EditarEmpenhoDrawer({
   contratoId,
@@ -38,7 +45,7 @@ export function EditarEmpenhoDrawer({
         setTimeout(() => {
           setIsOpen(false);
           router.refresh();
-        }, 1200);
+        }, 1000);
       }
     });
   };
@@ -47,250 +54,256 @@ export function EditarEmpenhoDrawer({
     <>
       <button
         type="button"
-        onClick={() => setIsOpen(true)}
-        className="inline-flex items-center gap-1 px-2 py-0.5 bg-white hover:bg-ledger-subtle text-ledger-text text-[11px] font-semibold border border-ledger-border uppercase tracking-wider transition-colors cursor-pointer"
+        onClick={() => {
+          setResult(null);
+          setIsOpen(true);
+        }}
+        className="inline-flex items-center gap-1 px-2 py-1 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold border border-slate-300 rounded-sm transition-colors cursor-pointer"
         title="Editar Nota de Empenho"
       >
-        <Edit2 className="w-3 h-3 text-ledger-muted" />
+        <Edit2 className="w-3 h-3 text-[#1E3A5F]" />
         <span>Editar</span>
       </button>
 
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-none animate-in fade-in duration-150">
-          <div className="w-full max-w-xl bg-white border-l border-ledger-border h-full flex flex-col shadow-none">
-            {/* Cabeçalho */}
-            <div className="p-4 border-b border-ledger-border bg-ledger-subtle flex items-center justify-between">
+      <SlideOverDrawer
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        title={`Editar Nota de Empenho ${empenho.numero_nota_empenho}`}
+        subtitle={`Chave SIGA ${empenho.chave_siga} · Processo ${empenho.processo_sei}`}
+        size="lg"
+      >
+        <form
+          key={`${empenho.id}-${empenho.updated_at}`}
+          onSubmit={handleSubmit}
+          className="space-y-4 text-xs"
+        >
+          {result?.message && !result.success && (
+            <div className="p-3.5 bg-rose-50 border border-rose-300 text-rose-900 rounded-md flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-ledger-muted">
-                  Execução Financeira — Edição de Empenho
-                </span>
-                <h2 className="text-base font-serif font-bold text-ledger-text">
-                  Editar Nota de Empenho {empenho.numero_nota_empenho}
-                </h2>
+                <span className="font-semibold block">{result.message}</span>
+                {result.errors && (
+                  <ul className="list-disc list-inside mt-1 space-y-0.5">
+                    {Object.entries(result.errors).map(([field, errs]) => (
+                      <li key={field}>
+                        <strong>{field}:</strong> {errs.join(', ')}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                className="p-1 hover:bg-ledger-border text-ledger-muted hover:text-ledger-text transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
+            </div>
+          )}
+
+          {result?.success && (
+            <div className="p-3.5 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-md flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+              <span className="font-semibold">{result.message}</span>
+            </div>
+          )}
+
+          <div className="bg-white border border-slate-200 rounded-md p-4 space-y-3.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              1. Identificação do Empenho
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={LABEL_CLASS}>Número da NE *</label>
+                <input
+                  type="text"
+                  name="numero_nota_empenho"
+                  required
+                  defaultValue={empenho.numero_nota_empenho}
+                  className={`${INPUT_CLASS} font-mono uppercase`}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Chave SIGA NE *</label>
+                <input
+                  type="text"
+                  name="chave_siga"
+                  required
+                  defaultValue={empenho.chave_siga}
+                  className={`${INPUT_CLASS} font-mono uppercase`}
+                />
+              </div>
             </div>
 
-            {/* Formulário */}
-            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-              {result?.message && !result.success && (
-                <div className="p-3 bg-status-anomalia-bg/50 border border-status-anomalia text-status-anomalia flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold block">{result.message}</span>
-                    {result.errors && (
-                      <ul className="list-disc list-inside mt-1 space-y-0.5">
-                        {Object.entries(result.errors).map(([field, errs]) => (
-                          <li key={field}>
-                            <strong>{field}:</strong> {errs.join(', ')}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {result?.success && (
-                <div className="p-3 bg-status-vigente-bg/50 border border-status-vigente text-status-vigente flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span className="font-semibold">{result.message}</span>
-                </div>
-              )}
-
-              {/* Número do Empenho e Chave SIGA */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                    Número da NE *
-                  </label>
-                  <input
-                    type="text"
-                    name="numero_nota_empenho"
-                    required
-                    defaultValue={empenho.numero_nota_empenho}
-                    className="w-full p-2 font-mono text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white uppercase"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                    Chave SIGA NE *
-                  </label>
-                  <input
-                    type="text"
-                    name="chave_siga"
-                    required
-                    defaultValue={empenho.chave_siga}
-                    className="w-full p-2 font-mono text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white uppercase"
-                  />
-                </div>
-              </div>
-
-              {/* Processo SEI e Tipo de Empenho */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                    Processo SEI *
-                  </label>
-                  <input
-                    type="text"
-                    name="processo_sei"
-                    required
-                    defaultValue={empenho.processo_sei}
-                    className="w-full p-2 font-mono text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                    Tipo de Empenho *
-                  </label>
-                  <select
-                    name="tipo_empenho"
-                    required
-                    defaultValue={empenho.tipo_empenho}
-                    className="w-full p-2 text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white"
-                  >
-                    <option value="ORDINARIO">ORDINÁRIO (Pagamento Único)</option>
-                    <option value="ESTIMATIVO">ESTIMATIVO (Contratos Contínuos/Serviços)</option>
-                    <option value="GLOBAL">GLOBAL (Obras / Parcelas Fixas)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Datas: Emissão e Referência de Vigência */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                    Data de Emissão (SIAFE-Rio) *
-                  </label>
-                  <input
-                    type="date"
-                    name="data_emissao"
-                    required
-                    defaultValue={empenho.data_emissao ? empenho.data_emissao.split('T')[0] : ''}
-                    className="w-full p-2 font-mono text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                    Data Referência Vigência *
-                  </label>
-                  <input
-                    type="date"
-                    name="data_referencia_vigencia"
-                    required
-                    defaultValue={empenho.data_referencia_vigencia ? empenho.data_referencia_vigencia.split('T')[0] : ''}
-                    className="w-full p-2 font-mono text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* Vínculo de Aditivo / Bloco */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                  Vínculo com Termo Aditivo (Opcional)
-                </label>
+                <label className={LABEL_CLASS}>Processo SEI *</label>
+                <input
+                  type="text"
+                  name="processo_sei"
+                  required
+                  defaultValue={empenho.processo_sei}
+                  className={`${INPUT_CLASS} font-mono`}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Tipo de Empenho *</label>
                 <select
-                  name="alteracao_id"
-                  defaultValue={empenho.alteracao_id || ''}
-                  className="w-full p-2 text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white"
+                  name="tipo_empenho"
+                  required
+                  defaultValue={empenho.tipo_empenho}
+                  className={INPUT_CLASS}
                 >
-                  <option value="">Contrato Inicial (Sem aditivo específico)</option>
-                  {aditivos.map((aditivo) => (
-                    <option key={aditivo.id} value={aditivo.id}>
-                      {aditivo.procedimento || aditivo.tipo} — SEI: {aditivo.processo_sei}
-                    </option>
-                  ))}
+                  <option value="ORDINARIO">ORDINÁRIO (Pagamento Único)</option>
+                  <option value="ESTIMATIVO">ESTIMATIVO (Serviços Contínuos)</option>
+                  <option value="GLOBAL">GLOBAL (Parcelas Fixas)</option>
                 </select>
               </div>
+            </div>
 
-              {/* Dotação Orçamentária */}
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                    Prog. Trabalho *
-                  </label>
-                  <input
-                    type="text"
-                    name="programa_trabalho"
-                    required
-                    defaultValue={empenho.programa_trabalho}
-                    className="w-full p-2 font-mono text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                    Natureza Despesa *
-                  </label>
-                  <input
-                    type="text"
-                    name="natureza_despesa"
-                    required
-                    defaultValue={empenho.natureza_despesa}
-                    className="w-full p-2 font-mono text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                    Fonte Recurso *
-                  </label>
-                  <input
-                    type="text"
-                    name="fonte_recurso"
-                    required
-                    defaultValue={empenho.fonte_recurso}
-                    className="w-full p-2 font-mono text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* Valor Empenhado Inicial */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-mono uppercase tracking-wider text-ledger-muted mb-1">
-                  Valor Empenhado Inicial (R$) *
-                </label>
-                <div className="relative">
-                  <span className="absolute left-2.5 top-2 font-mono text-xs text-ledger-muted">
-                    R$
-                  </span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    name="valor_empenhado_inicial"
-                    required
-                    defaultValue={empenho.valor_empenhado_inicial}
-                    className="w-full p-2 pl-9 font-mono tabular-nums text-xs border border-ledger-border focus:border-sempi-plum focus:outline-none bg-white"
-                  />
+                <label className={LABEL_CLASS}>Data de Emissão (SIAFE-Rio) *</label>
+                <input
+                  type="date"
+                  name="data_emissao"
+                  required
+                  defaultValue={empenho.data_emissao ? empenho.data_emissao.split('T')[0] : ''}
+                  className={`${INPUT_CLASS} font-mono tabular-nums`}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Data Referência Vigência *</label>
+                <input
+                  type="date"
+                  name="data_referencia_vigencia"
+                  required
+                  defaultValue={
+                    empenho.data_referencia_vigencia
+                      ? empenho.data_referencia_vigencia.split('T')[0]
+                      : ''
+                  }
+                  className={`${INPUT_CLASS} font-mono tabular-nums`}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS}>Vínculo com Termo Aditivo (Opcional)</label>
+              <select
+                name="alteracao_id"
+                defaultValue={empenho.alteracao_id || ''}
+                className={INPUT_CLASS}
+              >
+                <option value="">Contrato Inicial (Sem aditivo específico)</option>
+                {aditivos.map((aditivo) => (
+                  <option key={aditivo.id} value={aditivo.id}>
+                    {aditivo.procedimento || aditivo.tipo} — SEI: {aditivo.processo_sei}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-md p-4 space-y-3.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              2. Dotação Orçamentária e Valor Inicial
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className={LABEL_CLASS}>Prog. Trabalho *</label>
+                <input
+                  type="text"
+                  name="programa_trabalho"
+                  required
+                  defaultValue={empenho.programa_trabalho}
+                  className={`${INPUT_CLASS} font-mono`}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Natureza Despesa *</label>
+                <input
+                  type="text"
+                  name="natureza_despesa"
+                  required
+                  defaultValue={empenho.natureza_despesa}
+                  className={`${INPUT_CLASS} font-mono`}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Fonte Recurso *</label>
+                <input
+                  type="text"
+                  name="fonte_recurso"
+                  required
+                  defaultValue={empenho.fonte_recurso}
+                  className={`${INPUT_CLASS} font-mono`}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS}>Valor Empenhado Inicial (R$) *</label>
+              <input
+                type="number"
+                step="0.01"
+                name="valor_empenhado_inicial"
+                required
+                defaultValue={empenho.valor_empenhado_inicial}
+                className={`${INPUT_CLASS} font-mono tabular-nums font-bold`}
+              />
+            </div>
+
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-md space-y-1.5 text-[11px] text-slate-600">
+              <div className="flex items-center gap-1.5 font-semibold text-slate-700">
+                <Info className="w-3.5 h-3.5 text-[#335C67]" />
+                <span>Saldos Calculados Automaticamente</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 font-mono tabular-nums pt-1">
+                <div>
+                  <span className="block text-[10px] text-slate-500">Reforços</span>
+                  <strong className="text-emerald-700">
+                    + {formatCurrency(empenho.valor_reforcado)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="block text-[10px] text-slate-500">Anulações</span>
+                  <strong className="text-rose-700">
+                    - {formatCurrency(empenho.valor_anulado)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="block text-[10px] text-slate-500">Saldo Líquido</span>
+                  <strong className="text-slate-900">
+                    {formatCurrency(empenho.saldo_empenho_liquido)}
+                  </strong>
                 </div>
               </div>
-
-              <div className="pt-4 border-t border-ledger-border flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsOpen(false)}
-                  className="px-3 py-1.5 border border-ledger-border text-xs font-semibold uppercase tracking-wider text-ledger-muted hover:bg-ledger-subtle cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="px-4 py-1.5 bg-sempi-plum hover:bg-sempi-plum-hover text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                >
-                  <DollarSign className="w-3.5 h-3.5" />
-                  <span>{isPending ? 'Salvando...' : 'Salvar Alterações'}</span>
-                </button>
-              </div>
-            </form>
+              {(empenho.credor || empenho.unidade_orcamentaria || empenho.nota_reserva) && (
+                <div className="pt-2 border-t border-slate-200 font-mono text-[10px] text-slate-500 space-y-0.5">
+                  {empenho.unidade_orcamentaria && <div>UO: {empenho.unidade_orcamentaria}</div>}
+                  {empenho.credor && <div>Credor SIAFE: {empenho.credor}</div>}
+                  {empenho.nota_reserva && <div>Nota de Reserva: {empenho.nota_reserva}</div>}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="pt-2 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md transition-colors cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={isPending}
+              className="px-4 py-2 bg-[#1E3A5F] hover:bg-[#142842] text-white text-xs font-semibold rounded-md inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <DollarSign className="w-3.5 h-3.5" />
+              <span>{isPending ? 'Salvando...' : 'Salvar Empenho'}</span>
+            </button>
+          </div>
+        </form>
+      </SlideOverDrawer>
     </>
   );
 }
