@@ -95,7 +95,7 @@ export function NovoEventoEmpenhoDrawer({
                   Reforço ou Anulação de NE
                 </h2>
                 <div className="text-xs font-mono text-sempi-plum mt-0.5">
-                  NE Original: <span className="font-bold">{empenho.numero_nota_empenho}</span> (Saldo Líquido Atual: {formatCurrency(saldoAtual)})
+                  NE Original: <span className="font-bold">{empenho.numero_nota_empenho}</span> (Total Empenhado Atual: {formatCurrency(saldoAtual)})
                 </div>
               </div>
               <button
@@ -279,7 +279,7 @@ export function NovoEventoEmpenhoDrawer({
               {/* Caixa de Impacto Contábil em Tempo Real */}
               <div className="p-3 bg-ledger-subtle border border-ledger-border space-y-2">
                 <div className="text-[10px] font-mono uppercase tracking-wider text-ledger-muted">
-                  Impacto Contábil Projetado no Saldo Líquido:
+                  Impacto Contábil Projetado no Total Empenhado:
                 </div>
                 <div className="grid grid-cols-3 gap-2 font-mono text-xs">
                   <div>

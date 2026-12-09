@@ -79,7 +79,7 @@ export function NovaLiquidacaoDrawer({
                   Registro de Nota Fiscal & Nota de Liquidação (NL)
                 </h2>
                 <div className="text-xs font-mono text-sempi-plum mt-0.5">
-                  NE Vinculada: <span className="font-bold">{empenho.numero_nota_empenho}</span> (Saldo Líquido: {formatCurrency(saldoLiquido)})
+                  NE Vinculada: <span className="font-bold">{empenho.numero_nota_empenho}</span> (Total Empenhado: {formatCurrency(saldoLiquido)})
                 </div>
               </div>
               <button

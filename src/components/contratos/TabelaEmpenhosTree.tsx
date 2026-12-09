@@ -117,7 +117,7 @@ export function TabelaEmpenhosTree({
               <th className="p-3 text-right">Inicial</th>
               <th className="p-3 text-right">Reforços</th>
               <th className="p-3 text-right">Anulações</th>
-              <th className="p-3 text-right">Saldo Líquido</th>
+              <th className="p-3 text-right">Total Empenhado</th>
               <th className="p-3 text-right">Liquidado</th>
               <th className="p-3 text-right">Saldo a Liquidar</th>
               <th className="p-3 text-center">Ações</th>

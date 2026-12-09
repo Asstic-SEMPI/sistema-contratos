@@ -355,7 +355,7 @@ export function DiffPreviewTable({
                     <MoneyCell value={del.valor_evento} size="sm" />
                   </td>
                   <td className="py-2.5 px-3 text-[11px] font-mono text-red-800">
-                    Recalcula saldo líquido da NE original.
+                    Recalcula total empenhado da NE original.
                   </td>
                 </tr>
               ))}

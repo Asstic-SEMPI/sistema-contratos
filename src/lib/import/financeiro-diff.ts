@@ -743,7 +743,7 @@ export function computeFinanceiroDiff(
         avisos.push({
           linha: null,
           coluna: 'Despesas Empenhadas',
-          mensagem: `Divergência contábil na NE ${neResolvida}: saldo líquido projetado (R$ ${saldo.toFixed(2)}) difere de Despesas Empenhadas no extrato (R$ ${despEmp.toFixed(2)}).`,
+          mensagem: `Divergência contábil na NE ${neResolvida}: total empenhado projetado (R$ ${saldo.toFixed(2)}) difere de Despesas Empenhadas no extrato (R$ ${despEmp.toFixed(2)}).`,
           severidade: 'AVISO',
         });
       }

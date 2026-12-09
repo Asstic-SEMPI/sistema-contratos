@@ -211,7 +211,7 @@ export async function createEventoEmpenhoAction(
 
   return {
     success: true,
-    message: 'Evento SIAFE registrado! O saldo líquido da NE foi recalculado pela trigger do banco.',
+    message: 'Evento SIAFE registrado! O total empenhado da NE foi recalculado pela trigger do banco.',
     registroId: rawDataEvento.id,
   };
 }

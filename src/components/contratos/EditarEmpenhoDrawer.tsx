@@ -269,7 +269,7 @@ export function EditarEmpenhoDrawer({
                   </strong>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-slate-500">Saldo Líquido</span>
+                  <span className="block text-[10px] text-slate-500">Total Empenhado</span>
                   <strong className="text-slate-900">
                     {formatCurrency(empenho.saldo_empenho_liquido)}
                   </strong>
