@@ -38,6 +38,12 @@ export const alteracaoSchema = z
     publicacao_pncp_data: z.string().optional().nullable(),
     observacoes: z.string().optional().nullable(),
     reajuste_indice: z.boolean().default(false),
+    renovacao_parcial: z.boolean().default(false),
+    valor_renovacao_prazo: z.coerce
+      .number()
+      .min(0, 'O valor da parcela de renovação não pode ser negativo.')
+      .optional()
+      .nullable(),
     em_elaboracao: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {
@@ -88,6 +94,21 @@ export const alteracaoSchema = z
           path: ['valor_diferenca'],
         });
       }
+    }
+
+    // Renovação parcial em Aditivo de Prazo ou Misto exige valor_renovacao_prazo informado
+    if (
+      (data.tipo === 'ADITIVO_PRAZO' || data.tipo === 'ADITIVO_MISTO') &&
+      data.renovacao_parcial &&
+      (data.valor_renovacao_prazo === null ||
+        data.valor_renovacao_prazo === undefined ||
+        Number.isNaN(data.valor_renovacao_prazo))
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Informe o valor da parcela de renovação parcial.',
+        path: ['valor_renovacao_prazo'],
+      });
     }
   });
 

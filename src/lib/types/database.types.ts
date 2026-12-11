@@ -296,6 +296,8 @@ export interface Database {
           publicacao_pncp_data: string | null;
           observacoes: string | null;
           reajuste_indice: boolean;
+          renovacao_parcial: boolean;
+          valor_renovacao_prazo: number | null;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -317,6 +319,8 @@ export interface Database {
           publicacao_pncp_data?: string | null;
           observacoes?: string | null;
           reajuste_indice?: boolean;
+          renovacao_parcial?: boolean;
+          valor_renovacao_prazo?: number | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -338,6 +342,8 @@ export interface Database {
           publicacao_pncp_data?: string | null;
           observacoes?: string | null;
           reajuste_indice?: boolean;
+          renovacao_parcial?: boolean;
+          valor_renovacao_prazo?: number | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;

@@ -4,11 +4,87 @@ export interface AlteracaoCalcItem {
   tipo: TipoAlteracao;
   valor_diferenca: number;
   reajuste_indice?: boolean | null;
+  renovacao_parcial?: boolean | null;
+  valor_renovacao_prazo?: number | null;
+}
+
+export interface ResultadoRenovacaoProporcional {
+  diasPadrao: number;
+  diasTermo: number;
+  fatorProporcional: number;
+  percentualPeriodo: number;
+  valorSugerido: number;
+  ehPeriodoInferior: boolean;
+}
+
+function parseIsoDateUtcMs(value?: string | null): number | null {
+  if (!value) return null;
+  const datePart = value.split('T')[0];
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datePart);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const ms = Date.UTC(year, month - 1, day);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * Calcula o valor sugerido proporcional para prorrogações por período inferior ao ciclo padrão pactuado.
+ */
+export function calcularValorRenovacaoProporcional(params: {
+  baseCicloPadrao: number;
+  vigenciaOriginalInicio?: string | null;
+  vigenciaOriginalFim?: string | null;
+  vigenciaTermoInicio?: string | null;
+  vigenciaTermoFim?: string | null;
+}): ResultadoRenovacaoProporcional | null {
+  const {
+    baseCicloPadrao,
+    vigenciaOriginalInicio,
+    vigenciaOriginalFim,
+    vigenciaTermoInicio,
+    vigenciaTermoFim,
+  } = params;
+
+  if (baseCicloPadrao <= 0) return null;
+
+  const origIni = parseIsoDateUtcMs(vigenciaOriginalInicio);
+  const origFim = parseIsoDateUtcMs(vigenciaOriginalFim);
+  const termoIni = parseIsoDateUtcMs(vigenciaTermoInicio);
+  const termoFim = parseIsoDateUtcMs(vigenciaTermoFim);
+
+  if (origIni === null || origFim === null || termoIni === null || termoFim === null) {
+    return null;
+  }
+
+  const MS_PER_DAY = 86_400_000;
+  const diasPadrao = Math.round((origFim - origIni) / MS_PER_DAY);
+  const diasTermo = Math.round((termoFim - termoIni) / MS_PER_DAY);
+
+  if (diasPadrao <= 0 || diasTermo <= 0) {
+    return null;
+  }
+
+  const fatorProporcional = diasTermo / diasPadrao;
+  const percentualPeriodo = fatorProporcional * 100;
+  const valorSugerido = Math.round(baseCicloPadrao * fatorProporcional * 100) / 100;
+  const ehPeriodoInferior = diasTermo < diasPadrao * 0.95;
+
+  return {
+    diasPadrao,
+    diasTermo,
+    fatorProporcional,
+    percentualPeriodo,
+    valorSugerido,
+    ehPeriodoInferior,
+  };
 }
 
 /**
  * Calcula a base vigente de renovação considerando as alterações anteriores em ordem cronológica.
- * - ADITIVO_PRAZO / ADITIVO_MISTO: o valor_diferenca positivo passa a ser a nova base anual do ciclo.
+ * - ADITIVO_PRAZO / ADITIVO_MISTO: o valor_diferenca positivo passa a ser a nova base anual do ciclo,
+ *   exceto quando marcado como renovacao_parcial (que preserva a base integral anterior).
  * - ADITIVO_VALOR / APOSTILAMENTO: soma/subtrai sobre a base do ciclo atual.
  */
 export function obterBaseRenovacao(
@@ -19,7 +95,7 @@ export function obterBaseRenovacao(
   for (const alt of alteracoesAnteriores) {
     const val = Number(alt.valor_diferenca) || 0;
     if (alt.tipo === 'ADITIVO_PRAZO' || alt.tipo === 'ADITIVO_MISTO') {
-      if (val > 0) {
+      if (!alt.renovacao_parcial && val > 0) {
         base = val;
       }
     } else if (alt.tipo === 'ADITIVO_VALOR' || alt.tipo === 'APOSTILAMENTO') {
@@ -35,12 +111,24 @@ export function calcularValorDiferencaTermo(params: {
   valorInicial: number;
   valorBaseRenovacao?: number;
   acrescimo: number;
+  renovacaoParcial?: boolean;
+  valorRenovacaoParcial?: number | null;
 }): number {
-  const { tipo, isContinuo, valorInicial, valorBaseRenovacao, acrescimo } = params;
+  const {
+    tipo,
+    isContinuo,
+    valorInicial,
+    valorBaseRenovacao,
+    acrescimo,
+    renovacaoParcial = false,
+    valorRenovacaoParcial,
+  } = params;
   const baseRenovacao = valorBaseRenovacao ?? valorInicial;
   const parcelaRenovacaoPrazo =
     isContinuo && (tipo === 'ADITIVO_PRAZO' || tipo === 'ADITIVO_MISTO')
-      ? baseRenovacao
+      ? renovacaoParcial && valorRenovacaoParcial != null
+        ? Number(valorRenovacaoParcial) || 0
+        : baseRenovacao
       : 0;
 
   if (tipo === 'ADITIVO_PRAZO') {
@@ -107,12 +195,16 @@ export function calcularConsumoTetoAcumulado(
 
     if (isContinuo) {
       if (alt.tipo === 'ADITIVO_PRAZO') {
-        if (valorDif > 0) baseCiclo = valorDif;
+        if (!alt.renovacao_parcial && valorDif > 0) baseCiclo = valorDif;
       } else if (alt.tipo === 'ADITIVO_MISTO') {
+        const parcelaRen =
+          alt.renovacao_parcial && alt.valor_renovacao_prazo != null
+            ? Number(alt.valor_renovacao_prazo) || 0
+            : baseCiclo;
         if (!isIndice) {
-          acrescimoQueConsomeTetoTotal += Math.max(0, valorDif - baseCiclo);
+          acrescimoQueConsomeTetoTotal += Math.max(0, valorDif - parcelaRen);
         }
-        if (valorDif > 0) baseCiclo = valorDif;
+        if (!alt.renovacao_parcial && valorDif > 0) baseCiclo = valorDif;
       } else if (alt.tipo === 'ADITIVO_VALOR') {
         if (!isIndice) {
           acrescimoQueConsomeTetoTotal += valorDif;

@@ -25,6 +25,8 @@ interface AlteracaoItem {
   vigencia_termo_fim: string | null;
   processo_sei: string;
   reajuste_indice?: boolean | null;
+  renovacao_parcial?: boolean | null;
+  valor_renovacao_prazo?: number | null;
 }
 
 interface ReguaEvolucaoValorProps {
@@ -74,13 +76,21 @@ export function ReguaEvolucaoValor({
       let acrescimoQueConsomeTeto = 0;
 
       if (isContinuo && alt.tipo === 'ADITIVO_PRAZO') {
-        detalhe = `Renovação de Ciclo Contínuo (+ ${formatCurrency(baseCiclo)})`;
-        if (diferenca > 0) baseCiclo = diferenca;
+        if (alt.renovacao_parcial) {
+          detalhe = `Renovação Parcial de Ciclo (+ ${formatCurrency(diferenca)})`;
+        } else {
+          detalhe = `Renovação de Ciclo Contínuo (+ ${formatCurrency(baseCiclo)})`;
+          if (diferenca > 0) baseCiclo = diferenca;
+        }
       } else if (isContinuo && alt.tipo === 'ADITIVO_MISTO') {
-        const parcelaAcrescimo = Math.max(0, diferenca - baseCiclo);
+        const parcelaRenovacao =
+          alt.renovacao_parcial && alt.valor_renovacao_prazo != null
+            ? Number(alt.valor_renovacao_prazo) || 0
+            : baseCiclo;
+        const parcelaAcrescimo = Math.max(0, diferenca - parcelaRenovacao);
         acrescimoQueConsomeTeto = isIndice ? 0 : parcelaAcrescimo;
-        detalhe = `Renovação (+ ${formatCurrency(baseCiclo)}) + ${isIndice ? 'Reajuste Índice' : 'Acréscimo'} (+ ${formatCurrency(parcelaAcrescimo)})`;
-        if (diferenca > 0) baseCiclo = diferenca;
+        detalhe = `${alt.renovacao_parcial ? 'Renovação Parcial' : 'Renovação'} (+ ${formatCurrency(parcelaRenovacao)}) + ${isIndice ? 'Reajuste Índice' : 'Acréscimo'} (+ ${formatCurrency(parcelaAcrescimo)})`;
+        if (!alt.renovacao_parcial && diferenca > 0) baseCiclo = diferenca;
       } else if (alt.tipo === 'ADITIVO_VALOR') {
         acrescimoQueConsomeTeto = isIndice ? 0 : diferenca;
         detalhe = isIndice

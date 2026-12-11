@@ -7,6 +7,7 @@ import { createAlteracaoAction, type AlteracaoActionResponse } from '@/actions/a
 import {
   calcularConsumoTeto,
   calcularValorDiferencaTermo,
+  calcularValorRenovacaoProporcional,
 } from '@/lib/contratos/aditivo-calc';
 import { formatCurrency, formatPercent } from '@/lib/utils';
 import {
@@ -31,6 +32,8 @@ interface NovoAditivoDrawerProps {
   valorBaseRenovacao?: number; // Base do último termo aditivo (para renovação contínua)
   valorAtualizado: number;
   vigenciaFimAtual: string;
+  vigenciaInicioOriginal?: string;
+  vigenciaFimOriginal?: string;
 }
 
 export function NovoAditivoDrawer({
@@ -41,6 +44,8 @@ export function NovoAditivoDrawer({
   valorBaseRenovacao,
   valorAtualizado,
   vigenciaFimAtual,
+  vigenciaInicioOriginal,
+  vigenciaFimOriginal,
 }: NovoAditivoDrawerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const isArt95 = tipoFormalizacao === 'NOTA_EMPENHO_FORCA_CONTRATO';
@@ -51,15 +56,28 @@ export function NovoAditivoDrawer({
   // Para aditivo misto/valor: valor de acréscimo aditivado digitado pelo usuário
   const [acrescimoAditivado, setAcrescimoAditivado] = useState<number>(0);
   const [reajusteIndice, setReajusteIndice] = useState<boolean>(false);
+  const [vigenciaInicio, setVigenciaInicio] = useState<string>(vigenciaFimAtual);
   const [novaDataFim, setNovaDataFim] = useState<string>('');
+  const [renovacaoParcial, setRenovacaoParcial] = useState<boolean>(false);
+  const [valorRenovacaoParcial, setValorRenovacaoParcial] = useState<number>(baseRenovacao);
 
   const [isPending, startTransition] = useTransition();
   const [result, setResult] = useState<AlteracaoActionResponse | null>(null);
   const router = useRouter();
 
+  const proporcional = calcularValorRenovacaoProporcional({
+    baseCicloPadrao: baseRenovacao,
+    vigenciaOriginalInicio: vigenciaInicioOriginal,
+    vigenciaOriginalFim: vigenciaFimOriginal,
+    vigenciaTermoInicio: vigenciaInicio,
+    vigenciaTermoFim: novaDataFim,
+  });
+
   const parcelaRenovacaoPrazo =
     isContinuo && (tipo === 'ADITIVO_PRAZO' || tipo === 'ADITIVO_MISTO')
-      ? baseRenovacao
+      ? renovacaoParcial
+        ? valorRenovacaoParcial
+        : baseRenovacao
       : 0;
 
   const valorDiferencaTermo = calcularValorDiferencaTermo({
@@ -68,6 +86,8 @@ export function NovoAditivoDrawer({
     valorInicial,
     valorBaseRenovacao: baseRenovacao,
     acrescimo: acrescimoAditivado,
+    renovacaoParcial,
+    valorRenovacaoParcial,
   });
 
   const novoValorPrevisto = valorAtualizado + valorDiferencaTermo;
@@ -100,6 +120,14 @@ export function NovoAditivoDrawer({
         ? 'true'
         : 'false'
     );
+    const isRenovacaoParcialAtiva =
+      isContinuo && (tipo === 'ADITIVO_PRAZO' || tipo === 'ADITIVO_MISTO') && renovacaoParcial;
+    formData.set('renovacao_parcial', isRenovacaoParcialAtiva ? 'true' : 'false');
+    if (isRenovacaoParcialAtiva) {
+      formData.set('valor_renovacao_prazo', String(valorRenovacaoParcial));
+    } else {
+      formData.delete('valor_renovacao_prazo');
+    }
 
     startTransition(async () => {
       const response = await createAlteracaoAction(formData);
@@ -125,6 +153,10 @@ export function NovoAditivoDrawer({
           setResult(null);
           setAcrescimoAditivado(0);
           setReajusteIndice(false);
+          setVigenciaInicio(vigenciaFimAtual);
+          setNovaDataFim('');
+          setRenovacaoParcial(false);
+          setValorRenovacaoParcial(baseRenovacao);
         }}
         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sempi-plum hover:bg-sempi-plum-hover text-white text-xs font-semibold uppercase tracking-wider rounded-lg shadow-xs transition-colors cursor-pointer"
       >
@@ -339,7 +371,8 @@ export function NovoAditivoDrawer({
                   <input
                     type="date"
                     name="vigencia_termo_inicio"
-                    defaultValue={vigenciaFimAtual}
+                    value={vigenciaInicio}
+                    onChange={(e) => setVigenciaInicio(e.target.value)}
                     required
                     className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg font-mono text-xs focus:border-sempi-plum focus:ring-1 focus:ring-sempi-plum/20 outline-none"
                   />
@@ -352,29 +385,112 @@ export function NovoAditivoDrawer({
                   <input
                     type="date"
                     name="vigencia_termo_fim"
+                    value={novaDataFim}
                     required
                     onChange={(e) => setNovaDataFim(e.target.value)}
                     className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg font-mono text-xs focus:border-sempi-plum focus:ring-1 focus:ring-sempi-plum/20 outline-none"
                   />
                 </div>
               </div>
+
+              {isContinuo && proporcional?.ehPeriodoInferior && !renovacaoParcial && (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 space-y-2">
+                  <div className="flex items-start gap-2 text-[11px] leading-relaxed">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Período inferior ao ciclo padrão detectado:</strong> A prorrogação informada possui{' '}
+                      <strong>{proporcional.diasTermo} dias</strong> ({formatPercent(proporcional.percentualPeriodo)} do ciclo original de{' '}
+                      {proporcional.diasPadrao} dias). Você pode aplicar o valor proporcional em vez do valor integral da base.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRenovacaoParcial(true);
+                      setValorRenovacaoParcial(proporcional.valorSugerido);
+                    }}
+                    className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold rounded-md transition-colors cursor-pointer"
+                  >
+                    Aplicar valor proporcional ({formatCurrency(proporcional.valorSugerido)})
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
           {/* Bloco de Regra de Contrato Contínuo por Prazo */}
           {isContinuo && tipo === 'ADITIVO_PRAZO' && (
-            <div className="p-4 bg-sempi-plum/5 border border-sempi-plum/20 rounded-xl space-y-2.5 shadow-xs">
+            <div className="p-4 bg-sempi-plum/5 border border-sempi-plum/20 rounded-xl space-y-3 shadow-xs">
               <div className="flex items-center gap-2 text-sempi-plum font-bold text-xs">
                 <Sparkles className="w-4 h-4" />
-                <span>Regra de Contrato Contínuo — Renovação Automática do Valor Base</span>
+                <span>Regra de Contrato Contínuo — Renovação de Valor por Prazo</span>
               </div>
               <p className="text-[11px] text-slate-700 leading-relaxed font-sans">
-                Conforme Art. 106 e 107 da Lei 14.133/21, a prorrogação de prazo em contrato contínuo replica o <strong>Valor Base (R$ {formatCurrency(valorInicial)})</strong> para o novo ciclo de vigência.
+                Conforme Art. 106 e 107 da Lei 14.133/21, a prorrogação integral replica a <strong>Base de Renovação ({formatCurrency(baseRenovacao)})</strong>. Para períodos menores que o pactuado, ative a renovação parcial abaixo.
               </p>
+
+              <label className="flex items-start gap-2.5 p-2.5 bg-white border border-slate-200 rounded-md cursor-pointer hover:border-sempi-plum/40 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={renovacaoParcial}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setRenovacaoParcial(checked);
+                    if (checked && valorRenovacaoParcial === baseRenovacao && proporcional?.ehPeriodoInferior) {
+                      setValorRenovacaoParcial(proporcional.valorSugerido);
+                    }
+                  }}
+                  className="mt-0.5 rounded border-slate-300 text-sempi-plum focus:ring-sempi-plum"
+                />
+                <div className="text-[11px] leading-snug">
+                  <span className="font-semibold text-slate-800 block">
+                    Renovação por período inferior ao padrão pactuado (valor proporcional / customizado)
+                  </span>
+                  <span className="text-slate-500">
+                    Preserva a base anual integral ({formatCurrency(baseRenovacao)}) para futuras renovações sem distorcer o teto de 25%.
+                  </span>
+                </div>
+              </label>
+
+              {renovacaoParcial && (
+                <div className="p-3 bg-white border border-sempi-plum/20 rounded-lg space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block font-semibold uppercase tracking-wider text-slate-700 text-[11px]">
+                      Valor da Parcela de Renovação (R$) *
+                    </label>
+                    {proporcional && (
+                      <button
+                        type="button"
+                        onClick={() => setValorRenovacaoParcial(proporcional.valorSugerido)}
+                        className="text-[10px] font-semibold text-sempi-teal hover:underline cursor-pointer"
+                      >
+                        Calcular proporcional pelas datas ({proporcional.diasTermo}/{proporcional.diasPadrao} dias)
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    required
+                    value={valorRenovacaoParcial}
+                    onChange={(e) => setValorRenovacaoParcial(parseFloat(e.target.value) || 0)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-xs font-bold focus:bg-white focus:border-sempi-plum focus:ring-1 focus:ring-sempi-plum/20 outline-none"
+                  />
+                  {proporcional && (
+                    <div className="text-[10px] font-mono text-slate-500">
+                      Proporção pelas datas: {proporcional.diasTermo} de {proporcional.diasPadrao} dias ({formatPercent(proporcional.percentualPeriodo)}) · Sugerido: {formatCurrency(proporcional.valorSugerido)}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-2 text-xs font-mono bg-white p-2.5 rounded-lg border border-sempi-plum/10">
                 <div>
-                  <span className="text-slate-500 block text-[10px] uppercase">Valor Base Replicado:</span>
-                  <span className="font-bold text-sempi-plum">+ {formatCurrency(valorInicial)}</span>
+                  <span className="text-slate-500 block text-[10px] uppercase">
+                    {renovacaoParcial ? 'Parcela Parcial Aplicada:' : 'Valor Base Replicado:'}
+                  </span>
+                  <span className="font-bold text-sempi-plum">+ {formatCurrency(parcelaRenovacaoPrazo)}</span>
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[10px] uppercase">Novo Global Atualizado:</span>
@@ -404,11 +520,73 @@ export function NovoAditivoDrawer({
               </div>
 
               {isContinuo && tipo === 'ADITIVO_MISTO' && (
-                <div className="p-2.5 bg-white border border-slate-200 rounded-lg text-xs space-y-1 font-mono">
-                  <div className="flex justify-between text-slate-600">
-                    <span>1. Parcela de Renovação de Prazo (Base Contínua):</span>
-                    <span className="font-bold text-slate-900">+ {formatCurrency(valorInicial)}</span>
+                <div className="space-y-2.5">
+                  <div className="p-2.5 bg-white border border-slate-200 rounded-lg text-xs space-y-1 font-mono">
+                    <div className="flex justify-between text-slate-600">
+                      <span>
+                        {renovacaoParcial
+                          ? '1. Parcela de Renovação Parcial de Prazo:'
+                          : '1. Parcela de Renovação de Prazo (Base Contínua):'}
+                      </span>
+                      <span className="font-bold text-slate-900">+ {formatCurrency(parcelaRenovacaoPrazo)}</span>
+                    </div>
                   </div>
+
+                  <label className="flex items-start gap-2.5 p-2.5 bg-white border border-slate-200 rounded-md cursor-pointer hover:border-sempi-plum/40 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={renovacaoParcial}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setRenovacaoParcial(checked);
+                        if (checked && valorRenovacaoParcial === baseRenovacao && proporcional?.ehPeriodoInferior) {
+                          setValorRenovacaoParcial(proporcional.valorSugerido);
+                        }
+                      }}
+                      className="mt-0.5 rounded border-slate-300 text-sempi-plum focus:ring-sempi-plum"
+                    />
+                    <div className="text-[11px] leading-snug">
+                      <span className="font-semibold text-slate-800 block">
+                        Renovação por período inferior ao padrão pactuado (valor proporcional / customizado)
+                      </span>
+                      <span className="text-slate-500">
+                        Permite informar uma parcela de renovação menor que {formatCurrency(baseRenovacao)} sem afetar a apuração do acréscimo no teto de 25%.
+                      </span>
+                    </div>
+                  </label>
+
+                  {renovacaoParcial && (
+                    <div className="p-3 bg-white border border-sempi-plum/20 rounded-lg space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block font-semibold uppercase tracking-wider text-slate-700 text-[11px]">
+                          Valor da Parcela de Renovação (R$) *
+                        </label>
+                        {proporcional && (
+                          <button
+                            type="button"
+                            onClick={() => setValorRenovacaoParcial(proporcional.valorSugerido)}
+                            className="text-[10px] font-semibold text-sempi-teal hover:underline cursor-pointer"
+                          >
+                            Calcular proporcional pelas datas ({proporcional.diasTermo}/{proporcional.diasPadrao} dias)
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        value={valorRenovacaoParcial}
+                        onChange={(e) => setValorRenovacaoParcial(parseFloat(e.target.value) || 0)}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-xs font-bold focus:bg-white focus:border-sempi-plum focus:ring-1 focus:ring-sempi-plum/20 outline-none"
+                      />
+                      {proporcional && (
+                        <div className="text-[10px] font-mono text-slate-500">
+                          Proporção pelas datas: {proporcional.diasTermo} de {proporcional.diasPadrao} dias ({formatPercent(proporcional.percentualPeriodo)}) · Sugerido: {formatCurrency(proporcional.valorSugerido)}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -472,8 +650,12 @@ export function NovoAditivoDrawer({
 
               {isContinuo && (tipo === 'ADITIVO_PRAZO' || tipo === 'ADITIVO_MISTO') && (
                 <div className="flex justify-between text-sempi-teal font-semibold">
-                  <span>(+) Renovação Prazo Contínuo (Base Último Termo):</span>
-                  <span>+ {formatCurrency(baseRenovacao)}</span>
+                  <span>
+                    {renovacaoParcial
+                      ? '(+) Renovação Prazo Parcial (Proporcional):'
+                      : '(+) Renovação Prazo Contínuo (Base Último Termo):'}
+                  </span>
+                  <span>+ {formatCurrency(parcelaRenovacaoPrazo)}</span>
                 </div>
               )}
 

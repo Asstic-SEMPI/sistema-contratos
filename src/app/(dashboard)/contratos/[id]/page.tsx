@@ -439,6 +439,8 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
               valorBaseRenovacao={ultimaBaseRenovacao}
               valorAtualizado={contrato.valor_atualizado}
               vigenciaFimAtual={contrato.data_vigencia_fim_atual}
+              vigenciaInicioOriginal={contrato.data_vigencia_inicio_original}
+              vigenciaFimOriginal={contrato.data_vigencia_fim_original}
             />
           ) : undefined
         }
@@ -471,6 +473,11 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
                         {alt.reajuste_indice && (
                           <span className="inline-block px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
                             Índice (fora do teto 25%)
+                          </span>
+                        )}
+                        {alt.renovacao_parcial && (
+                          <span className="inline-block px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                            Parcial
                           </span>
                         )}
                       </div>
@@ -508,6 +515,8 @@ export default async function DossiêContratoPage({ params }: DossiêContratoPag
                           )}
                           valorAtualizadoContrato={contrato.valor_atualizado}
                           dataVigenciaFimAtual={contrato.data_vigencia_fim_atual}
+                          vigenciaInicioOriginal={contrato.data_vigencia_inicio_original}
+                          vigenciaFimOriginal={contrato.data_vigencia_fim_original}
                           isInstrumentoArt95={
                             contrato.tipo_formalizacao === 'NOTA_EMPENHO_FORCA_CONTRATO'
                           }

@@ -31,6 +31,7 @@ import {
   calcularConsumoTeto,
   calcularConsumoTetoAcumulado,
   calcularValorDiferencaTermo,
+  calcularValorRenovacaoProporcional,
   obterBaseRenovacao,
 } from '../../src/lib/contratos/aditivo-calc';
 
@@ -531,4 +532,82 @@ test('aditivo-calc: base de renovação segue último termo, índice não consom
   assert.equal(acumulado.acrescimoQueConsomeTetoTotal, 20000);
   assert.equal(acumulado.percentualConsumoTetoLegal, 20);
   assert.equal(acumulado.ultimaBaseRenovacao, 130000);
+});
+
+test('aditivo-calc: renovação parcial preserva base padrão, calcula proporcional e apura teto corretamente', () => {
+  const valorInicial = 120000;
+
+  // 1. Cálculo proporcional: 180 dias sobre ciclo padrão de 365 dias
+  const prop = calcularValorRenovacaoProporcional({
+    baseCicloPadrao: valorInicial,
+    vigenciaOriginalInicio: '2023-01-01',
+    vigenciaOriginalFim: '2024-01-01',
+    vigenciaTermoInicio: '2024-01-01',
+    vigenciaTermoFim: '2024-06-29',
+  });
+  assert.ok(prop);
+  assert.equal(prop.diasPadrao, 365);
+  assert.equal(prop.diasTermo, 180);
+  assert.equal(prop.ehPeriodoInferior, true);
+  assert.equal(prop.valorSugerido, Math.round(valorInicial * (180 / 365) * 100) / 100);
+
+  // 2. Renovação parcial em ADITIVO_PRAZO usa valor informado e preserva base integral
+  const difParcial = calcularValorDiferencaTermo({
+    tipo: 'ADITIVO_PRAZO',
+    isContinuo: true,
+    valorInicial,
+    valorBaseRenovacao: valorInicial,
+    acrescimo: 0,
+    renovacaoParcial: true,
+    valorRenovacaoParcial: 60000,
+  });
+  assert.equal(difParcial, 60000);
+
+  const baseAposParcial = obterBaseRenovacao(valorInicial, [
+    {
+      tipo: 'ADITIVO_PRAZO',
+      valor_diferenca: 60000,
+      renovacao_parcial: true,
+      valor_renovacao_prazo: 60000,
+    },
+  ]);
+  assert.equal(baseAposParcial, 120000);
+
+  // 3. ADITIVO_MISTO parcial separa parcela de renovação parcial do acréscimo que consome teto de 25%
+  const difMistoParcial = calcularValorDiferencaTermo({
+    tipo: 'ADITIVO_MISTO',
+    isContinuo: true,
+    valorInicial,
+    valorBaseRenovacao: baseAposParcial,
+    acrescimo: 12000,
+    renovacaoParcial: true,
+    valorRenovacaoParcial: 60000,
+  });
+  assert.equal(difMistoParcial, 72000);
+
+  const acumuladoComParcial = calcularConsumoTetoAcumulado(valorInicial, true, [
+    {
+      tipo: 'ADITIVO_PRAZO',
+      valor_diferenca: 60000,
+      renovacao_parcial: true,
+      valor_renovacao_prazo: 60000,
+    },
+    {
+      tipo: 'ADITIVO_MISTO',
+      valor_diferenca: 72000,
+      renovacao_parcial: true,
+      valor_renovacao_prazo: 60000,
+      reajuste_indice: false,
+    },
+    {
+      tipo: 'ADITIVO_MISTO',
+      valor_diferenca: 78000,
+      renovacao_parcial: true,
+      valor_renovacao_prazo: 60000,
+      reajuste_indice: true,
+    },
+  ]);
+  assert.equal(acumuladoComParcial.acrescimoQueConsomeTetoTotal, 12000);
+  assert.equal(acumuladoComParcial.percentualConsumoTetoLegal, 10);
+  assert.equal(acumuladoComParcial.ultimaBaseRenovacao, 120000);
 });

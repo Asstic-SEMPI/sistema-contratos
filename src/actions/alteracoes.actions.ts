@@ -62,6 +62,12 @@ export async function createAlteracaoAction(
     publicacao_pncp_data: formData.get('publicacao_pncp_data') || null,
     observacoes: formData.get('observacoes') || null,
     reajuste_indice: formData.get('reajuste_indice') === 'true',
+    renovacao_parcial: formData.get('renovacao_parcial') === 'true',
+    valor_renovacao_prazo:
+      formData.get('valor_renovacao_prazo') !== null &&
+      formData.get('valor_renovacao_prazo') !== ''
+        ? formData.get('valor_renovacao_prazo')
+        : null,
     em_elaboracao: formData.get('em_elaboracao') === 'true',
   };
 
@@ -129,6 +135,15 @@ export async function createAlteracaoAction(
       payload.tipo === 'ADITIVO_VALOR' || payload.tipo === 'ADITIVO_MISTO'
         ? payload.reajuste_indice
         : false,
+    renovacao_parcial:
+      payload.tipo === 'ADITIVO_PRAZO' || payload.tipo === 'ADITIVO_MISTO'
+        ? payload.renovacao_parcial
+        : false,
+    valor_renovacao_prazo:
+      (payload.tipo === 'ADITIVO_PRAZO' || payload.tipo === 'ADITIVO_MISTO') &&
+      payload.renovacao_parcial
+        ? (payload.valor_renovacao_prazo ?? null)
+        : null,
     created_by: user.id,
   };
 
@@ -232,6 +247,12 @@ export async function updateAlteracaoAction(
     publicacao_pncp_data: formData.get('publicacao_pncp_data') || null,
     observacoes: formData.get('observacoes') || null,
     reajuste_indice: formData.get('reajuste_indice') === 'true',
+    renovacao_parcial: formData.get('renovacao_parcial') === 'true',
+    valor_renovacao_prazo:
+      formData.get('valor_renovacao_prazo') !== null &&
+      formData.get('valor_renovacao_prazo') !== ''
+        ? formData.get('valor_renovacao_prazo')
+        : null,
     em_elaboracao: formData.get('em_elaboracao') === 'true',
   };
 
@@ -265,6 +286,15 @@ export async function updateAlteracaoAction(
       payload.tipo === 'ADITIVO_VALOR' || payload.tipo === 'ADITIVO_MISTO'
         ? payload.reajuste_indice
         : false,
+    renovacao_parcial:
+      payload.tipo === 'ADITIVO_PRAZO' || payload.tipo === 'ADITIVO_MISTO'
+        ? payload.renovacao_parcial
+        : false,
+    valor_renovacao_prazo:
+      (payload.tipo === 'ADITIVO_PRAZO' || payload.tipo === 'ADITIVO_MISTO') &&
+      payload.renovacao_parcial
+        ? (payload.valor_renovacao_prazo ?? null)
+        : null,
     updated_at: new Date().toISOString(),
   };
 
